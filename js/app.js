@@ -199,9 +199,9 @@ async function viewProject(id, tab = 'overview') {
     const draw = () => {
       const c = k => ts.filter(t => t.st === k).length, phs = [...new Set(ts.map(t => t.ph))], firstOpen = phs.find(ph => ts.some(t => t.ph === ph && t.st !== 'done'));
       const keep = new Set($$('details.ph[open]', pv).map(d => d.dataset.ph)), had = !!$('details.ph', pv);
-      pv.innerHTML = `<div class="chips">${[['all', 'الكل', ts.length], ['doing', STATUS.doing, c('doing')], ['todo', STATUS.todo, c('todo')], ['done', STATUS.done, c('done')]].map(([k, l, n]) => `<button class="chip" data-f="${k}" aria-pressed="${S.tflt === k}">${l} <b>${n}</b></button>`).join('')}</div>
+      pv.innerHTML = `<div class="chips">${[['all', 'غير المنتهية', ts.length - c('done')], ['doing', STATUS.doing, c('doing')], ['todo', STATUS.todo, c('todo')], ['done', STATUS.done, c('done')]].map(([k, l, n]) => `<button class="chip" data-f="${k}" aria-pressed="${S.tflt === k}">${l} <b>${n}</b></button>`).join('')}</div>
       ${ed ? '' : '<p class="note">للعرض فقط: لا تملك صلاحية تحديث المهام.</p>'}` + (phs.map(ph => {
-        const all = ts.filter(t => t.ph === ph), a = all.filter(t => S.tflt === 'all' || t.st === S.tflt); if (!a.length) return '';
+        const all = ts.filter(t => t.ph === ph), a = all.filter(t => S.tflt === 'all' ? t.st !== 'done' : t.st === S.tflt); if (!a.length) return '';
         const dn = all.filter(t => t.st === 'done').length, act = all.some(t => t.st === 'doing');
         const open = had ? keep.has(ph) : (S.tflt !== 'all' || act || ph === firstOpen);
         return `<details class="ph ${dn === all.length ? 'alld' : act ? 'act' : ''}" data-ph="${esc(ph)}" ${open ? 'open' : ''}><summary><span>${esc(ph)}</span><small>${dn} / ${all.length}</small></summary>${a.map(t => tRow(t, ed)).join('')}</details>`;

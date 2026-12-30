@@ -222,9 +222,31 @@ drop trigger if exists projects_ai on public.projects;
 create trigger projects_ai after insert on public.projects
   for each row execute function public.projects_after_insert();
 
+-- عند أي تحديث لمهمة: تتحول العمارة إلى الحساب التلقائي، وتُحدَّث نسبتها ومرحلتها وآخر تطوراتها من المهام
+create or replace function public.sync_project(pid uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare mx integer; txt text;
+begin
+  select max(seq) into mx from public.tasks where project_id = pid and status <> 'todo';
+  if mx is null then return; end if;
+  select description into txt from public.tasks
+  where project_id = pid and status <> 'todo' order by updated_at desc, seq desc limit 1;
+  update public.projects set
+    progress_mode = 'auto',
+    progress = public.calc_project_progress(pid),
+    last_stage_text = coalesce(txt, ''),
+    stage = case when mx <= 22 then 0 when mx in (23, 26) then 1 when mx in (24, 25) then 2
+                 when mx <= 29 then 3 when mx <= 67 then 4 when mx <= 107 then 5
+                 when mx <= 133 then 6 else 7 end
+  where id = pid;
+end;
+$$;
+revoke all on function public.sync_project(uuid) from public, anon, authenticated;
+
 create or replace function public.tasks_after_update()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
+  perform public.sync_project(new.project_id);
   update public.projects set progress = public.calc_project_progress(new.project_id)
   where id = new.project_id and progress_mode = 'auto';
   return new;
