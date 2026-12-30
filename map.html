@@ -615,8 +615,8 @@ const M=x=>`<bdi>${(x/1e6).toFixed(2)}</bdi>`,N=x=>`<bdi>${Math.round(x).toLocal
 P.forEach((p,i)=>{p.i=i;p.done=p.c-p.r;p.k=p.s>4?'h':p.s>0?'p':'n'});
 const T=sum(P,'c'),D=sum(P,'done'),mx=Math.max(...P.map(p=>p.c));
 const by=g=>P.filter(p=>p.g===g);
-{const gp=g=>{const a=by(g),c=sum(a,'c');return c?sum(a,'done')/c:0},cnt=n=>n+(n>2&&n<11?' عمارات':' عمارة');
-$('ovk').innerHTML=[['عدد العمارات',P.length,''],['إجمالي التكلفة',M(T),'مليون'],['تكلفة المنجز',M(D),'مليون'],['تكلفة المتبقي',M(T-D),'مليون'],['نسبة الإنجاز',pc(T?D/T:0),'']].map(x=>`<div><span>${x[0]}</span><b>${x[1]}${x[2]?`<small>${x[2]}</small>`:''}</b></div>`).join('');
+{const gp=g=>{const a=by(g),c=sum(a,'c');return c?sum(a,'done')/c:0},cnt=n=>n+(n>2&&n<11?' عمائر':' عمارة');
+$('ovk').innerHTML=[['عدد العمائر',P.length,''],['إجمالي التكلفة',M(T),'مليون'],['تكلفة المنجز',M(D),'مليون'],['تكلفة المتبقي',M(T-D),'مليون'],['نسبة الإنجاز',pc(T?D/T:0),'']].map(x=>`<div><span>${x[0]}</span><b>${x[1]}${x[2]?`<small>${x[2]}</small>`:''}</b></div>`).join('');
 $('ovg').innerHTML=[...G].sort((a,b)=>gp(b)-gp(a)).map(g=>{const a=by(g).sort((x,y)=>x.b-y.b),q=gp(g);return `<div class="og"><div class="oh"><button class="go" data-mg="${g}">${g}${PI}</button><small>${cnt(a.length)} · ${M(sum(a,'c'))} مليون</small><span class="ob"><i style="width:${(q*100).toFixed(1)}%"></i></span><b>${pc(q)}</b></div><div class="ot">${a.map(p=>`<button class="otl${p.p>=.45?' d':''}" style="--p:${p.p.toFixed(3)}" data-p="${p.i}" title="${p.n} · التكلفة ${Math.round(p.c).toLocaleString('en-US')} · المتبقي ${Math.round(p.r).toLocaleString('en-US')}"><b>${p.b}</b><small>${pc(p.p)}</small></button>`).join('')}</div></div>`}).join('')}
 
 const F=[['a','الكل'],['h','في التشطيبات (60% فأكثر)'],['p','في الأساسات والهيكل'],['n','لم تُسجَّل لها مرحلة']];let f='a';
