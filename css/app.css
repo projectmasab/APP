@@ -154,8 +154,12 @@ tbody tr:last-child td{border-bottom:0}
   .stack tr.gr{padding:8px 12px}.stack tr.gr td{padding:0}.stack tr.gr td::before{content:none}
 }
 .rhead{display:none}
-.ft{box-shadow:none}.ft tr.subr td{background:#faf7fc;padding:4px 14px 8px}.ur{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:5px 0;border-top:1px dashed var(--line);font-size:12.5px}.ur:first-child{border-top:0}.ur>span:first-child{flex:1 1 320px}.ur .pill{flex:none}.ur em{font-style:normal;color:var(--mut);white-space:nowrap}.ur small{color:var(--mut);flex-basis:100%}
-@media(max-width:699px){.stack tr.subr{padding:6px 12px}.stack tr.subr td{padding:0;background:none}.stack tr.subr td::before{content:none}}
+.ft{box-shadow:none;border:0;border-radius:0;background:none}.ft table{background:var(--card)}
+.ft th,.ft td{padding:4px 8px}.ft tr.gr td{padding:5px 10px;font-size:13.5px}.ft tr.subr>td{padding:6px 10px 10px;background:#faf7fc}
+.ft .ut{font-size:12.5px}.ft .ut tr.gr td{font-size:12.5px;background:var(--blue);color:#fff}.ft .pill{padding:0 8px;font-size:11.5px}
+/* حدود الخلايا الداخلية بلون الشعار */
+@media(min-width:700px){.ft th,.ft td,.ft tbody tr:last-child td{border:1px solid var(--frame)}}
+@media(max-width:699px){.stack tr.hd{display:none}.ft table{border:1px solid var(--frame)}.ft .ut{margin-top:4px}.stack tr.subr{padding:6px 12px}.stack tr.subr>td{padding:0;background:none}.stack tr.subr>td::before{content:none}}
 .ft td.n,.ft th:nth-child(n+3){white-space:nowrap}.ft a{color:inherit;text-decoration:none;font-weight:500}.ft a:hover{color:var(--blue);text-decoration:underline}
 .frow{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.frow:first-of-type{border-top:0}
 .frow small{color:var(--mut);font-size:12px;grid-column:1}.frow .acts{grid-row:1/3;grid-column:2;display:flex;gap:6px}
@@ -179,7 +183,7 @@ body.map .shell{height:100dvh;min-height:0}body.map main{max-width:none;min-heig
   .tw{border:0;overflow:visible}table{font-size:10.5px}th,td{padding:4px 6px;border:1px solid #b9a9c8}.card,.tw,.kpi,.pc,details.ph{box-shadow:none}
   .stack thead{display:table-header-group!important}.stack tr{display:table-row!important}.stack td{display:table-cell!important;padding:4px 6px!important}.stack td::before{content:none!important}
   tr{break-inside:avoid}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .card.rep{border:0;padding:0;box-shadow:none;background:none}.ft a{color:inherit;text-decoration:none}.ur{font-size:9.5px;padding:2px 0}
+  .card.rep{border:0;padding:0;box-shadow:none;background:none}.ft a{color:inherit;text-decoration:none}.ft th,.ft td{border:1px solid #50306a!important;padding:3px 5px!important}.ft .ut{font-size:9.5px}.ft tr.hd{display:table-row!important}
   .kpis{grid-template-columns:repeat(4,1fr)}.kpi{padding:6px 10px}.kpi b{font-size:16px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
