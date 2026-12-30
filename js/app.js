@@ -55,11 +55,21 @@ async function notices() {
     if (!ntc || Date.now() - ntc.at > 60000) { const t = today(); ntc = { at: Date.now(), pend: can('users.manage') ? (await store.users()).filter(u => !u.active) : [], td: await store.updates({ from: t, to: t }) }; }
   } catch { ntc ||= { at: 0, pend: [], td: [] }; }
   const nb = $('#nb'); if (!nb) return;
-  const { pend, td } = ntc, n = pend.length + td.length, d = $('.dot', nb);
+  // ما ضغط المستخدم عليه «تمّت رؤيتها» يُحفظ على الجهاز لكل حساب، فلا يعود للظهور
+  const key = 'masab-seen-' + S.user.id, seen = new Set((() => { try { return JSON.parse(localStorage.getItem(key)) || []; } catch { return []; } })());
+  const pend = ntc.pend.filter(u => !seen.has('u:' + u.id)), td = ntc.td.filter(u => !seen.has('d:' + u.id)), n = pend.length + td.length, d = $('.dot', nb);
   d.textContent = n > 99 ? '99+' : n; d.classList.toggle('hide', !n);
-  nb.onclick = () => sheet(`<h2>التنبيهات</h2>${!n ? '<p class="empty">لا توجد تنبيهات جديدة.</p>' : ''}
+  nb.onclick = () => {
+    const sh = sheet(`<h2>التنبيهات</h2>${!n ? '<p class="empty">لا توجد تنبيهات جديدة.</p>' : ''}
     ${pend.length ? `<h3>حسابات تنتظر التفعيل (${pend.length})</h3><div class="feed">${pend.slice(0, 20).map(u => `<a href="#/user/${esc(u.id)}"><strong>${esc(u.name || u.email)}</strong><span class="pill off">غير مفعّل</span><small><bdi>${esc(u.email)}</bdi></small></a>`).join('')}</div>` : ''}
-    ${td.length ? `<h3>تحديثات اليوم (${td.length})</h3><div class="feed">${td.slice(0, 30).map(u => `<a href="#/project/${esc(u.pid)}/tasks"><strong>${esc(u.task.d)}</strong>${stPill(u.st)}<small>${esc(u.project.n)} · ${esc(u.user)}</small></a>`).join('')}</div>` : ''}`);
+    ${td.length ? `<h3>تحديثات اليوم (${td.length})</h3><div class="feed">${td.slice(0, 30).map(u => `<a href="#/project/${esc(u.pid)}/tasks"><strong>${esc(u.task.d)}</strong>${stPill(u.st)}<small>${esc(u.project.n)} · ${esc(u.user)}</small></a>`).join('')}</div>` : ''}
+    ${n ? `<button class="btn pri wide" id="seen">${ic('check')}تمّت رؤيتها</button>` : ''}`);
+    if ($('#seen', sh)) $('#seen', sh).onclick = () => {
+      pend.forEach(u => seen.add('u:' + u.id)); td.forEach(u => seen.add('d:' + u.id));
+      try { localStorage.setItem(key, JSON.stringify([...seen].slice(-800))); } catch { }
+      sh.close(); notices(); toast('تم تمييز التنبيهات كمقروءة');
+    };
+  };
 }
 function shell({ title, back, body, tab, cls, bare }) {
   // [المعرّف، العنوان، الأيقونة، مسموح، الرابط، يظهر في القائمة الجانبية فقط]
