@@ -58,10 +58,30 @@ background:linear-gradient(var(--blue) 5px,transparent 0),repeating-linear-gradi
 .kp .big{font-size:clamp(24px,3vw,42px);line-height:1.2}.kp p{color:var(--mut);font-size:15px}
 @media(max-width:760px){#sky{flex-wrap:wrap;flex:none;row-gap:20px}.g{height:270px}.kp{grid-template-columns:1fr 1fr}}
 </style>
+<style>
+#overview h1{font-size:clamp(20px,2.2vw,26px)}#overview .in{gap:16px}
+.ovk{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.ovk div{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid #50306a;border-radius:12px;padding:10px 14px;min-height:52px}
+.ovk div:first-child,.ovk div:last-child{background:#50306a;color:#fff}.ovk span{font-size:13px;opacity:.85}
+.ovk b{font:700 clamp(17px,1.7vw,22px) Alexandria,Tahoma,sans-serif;white-space:nowrap}.ovk b small{font:500 12px "IBM Plex Sans Arabic",Tahoma,sans-serif;opacity:.8;margin-inline-start:4px}
+.ovg{display:grid;gap:10px}
+.og{border:1px solid #d9cde4;border-radius:12px;padding:10px 12px;display:grid;gap:8px}
+.oh{display:grid;grid-template-columns:minmax(150px,auto) auto 1fr auto;align-items:center;gap:6px 14px}
+.oh .go{font:700 15px Alexandria,Tahoma,sans-serif}.oh small{color:var(--mut);font-size:13px;white-space:nowrap}
+.oh .ob{height:8px;border-radius:99px;background:#efe6f6;overflow:hidden}.oh .ob i{display:block;height:100%;border-radius:99px;background:#50306a}
+.oh>b{font:700 15px Alexandria,Tahoma,sans-serif;min-width:52px;text-align:end}
+.ot{display:flex;flex-wrap:wrap;gap:6px}
+.otl{--p:0;display:grid;justify-items:center;align-content:center;min-width:62px;height:46px;padding:0 8px;border:1px solid #cbb9da;border-radius:8px;background:color-mix(in srgb,#50306a calc(var(--p)*100%),#f6f0fa);color:#2b1a3a;line-height:1.2;transition:transform .12s}
+.otl:hover{transform:translateY(-2px);border-color:#2b1a3a}.otl.d{color:#fff}
+.otl b{font:700 14px Alexandria,Tahoma,sans-serif}.otl small{font-size:11.5px;opacity:.9}
+.ovl{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mut)}.ovl i{width:160px;height:10px;border-radius:99px;border:1px solid #cbb9da;background:linear-gradient(to left,#f6f0fa,#50306a)}.ovl small{margin-inline-start:6px}
+@media(max-width:760px){.ovk{grid-template-columns:1fr 1fr}.ovk div:last-child{grid-column:1/-1}.oh{grid-template-columns:1fr auto}.oh .ob{grid-column:1/-1;order:3}.otl{min-width:54px}}
+</style>
 <section class="s" id="overview" aria-label="الصورة العامة"><div class="in">
-<header><div><h1 id="h-ov"></h1><p class="sub">ارتفاع كل عمارة يمثل تكلفتها، والجزء البرتقالي نسبة إنجازها. اضغط على أي عمارة لتفاصيلها، أو على اسم المجموعة لموقعها على الخريطة.</p></div><span class="logo" role="img" aria-label="شعار مساب"></span></header>
-<div id="sky"></div>
-<div class="kp" id="kp"></div></div></section>
+<header><div><h1 id="h-ov"></h1><p class="sub">كل مربّع عمارة برقمها ونسبة إنجازها، ويغمق لونه كلما تقدّم العمل. اضغط على أي عمارة لتفاصيلها، أو على اسم المجموعة لموقعها على الخريطة.</p></div></header>
+<div class="ovk" id="ovk"></div>
+<div class="ovg" id="ovg"></div>
+<div class="ovl"><span>0%</span><i></i><span>100%</span><small>نسبة الإنجاز</small></div></div></section>
 
 <style>
 :root{--s0:#fff;--s1:#e9d8f6;--s2:#ceaaeb;--s3:#aa70d9;--s4:#50306a;--s5:#2b1a3a}
@@ -359,7 +379,7 @@ const LIVE=(()=>{try{const o=JSON.parse(localStorage.getItem('masab-map-data'));
 if(!LIVE){document.body.innerHTML='<p style="margin:auto;padding:40px;text-align:center;font-size:16px">تُفتح هذه الصفحة من داخل التطبيق بعد تسجيل الدخول.<br><a href="index.html">الذهاب إلى التطبيق</a></p>';throw new Error('no data')}
 const DATA=(LIVE?LIVE.rows:SEED).filter(d=>d&&Array.isArray(d.poly)&&d.poly.length>2&&KNOWN.has(d.g)&&d.c>0);
 {const c=DATA.reduce((s,d)=>s+d.c,0),p=c?DATA.reduce((s,d)=>s+d.c*d.p,0)/c*100:0,fin=DATA.filter(d=>d.f===7).length,z=DATA.filter(d=>!d.f).length;
-document.getElementById('h-ov').innerHTML='عدد العمارات <bdi>'+DATA.length+'</bdi>، والمنجز <bdi>'+p.toFixed(1)+'%</bdi> من تكلفتها';
+document.getElementById('h-ov').textContent='الصورة العامة';
 document.getElementById('h-st').innerHTML='في المراحل النهائية: <bdi>'+fin+'</bdi>، ولم تُسجَّل لها مرحلة: <bdi>'+z+'</bdi>';
 if(LIVE&&LIVE.at)document.getElementById('h-date').textContent='كما في '+new Date(LIVE.at).toLocaleDateString('ar-EG-u-nu-latn',{day:'numeric',month:'long',year:'numeric'});}
 const LINK={};
@@ -595,8 +615,9 @@ const M=x=>`<bdi>${(x/1e6).toFixed(2)}</bdi>`,N=x=>`<bdi>${Math.round(x).toLocal
 P.forEach((p,i)=>{p.i=i;p.done=p.c-p.r;p.k=p.s>4?'h':p.s>0?'p':'n'});
 const T=sum(P,'c'),D=sum(P,'done'),mx=Math.max(...P.map(p=>p.c));
 const by=g=>P.filter(p=>p.g===g);
-$('sky').innerHTML=G.map(g=>{const a=by(g);return `<div class="g" style="flex:${a.length} 1 ${a.length*22}px"><div class="row">${a.map(p=>`<button class="bc" data-p="${p.i}" title="${p.n}"><span class="lb">${p.g==='مساب بلوك 6'?'بلوك 6 –':p.g} ${p.b}<b><bdi>${+(p.p*100).toFixed(1)}%</bdi></b></span><span class="bl" style="height:calc((100% - 150px)*${(p.c/mx).toFixed(4)})"><b style="height:${p.p*100}%"></b></span></button>`).join('')}</div><div class="gl"><button class="go" style="display:inline" data-mg="${g}">${g}${PI}</button></div></div>`}).join('');
-$('kp').innerHTML=[[M(T),'مليون، إجمالي تكلفة البناء'],[M(D),'مليون، تكلفة المنجز'],[M(T-D),'مليون، تكلفة الأعمال المتبقية'],[P.filter(p=>p.k!=='n').length,'مشروعًا بدأ فيها العمل من أصل '+P.length]].map(x=>`<div><div class="big">${x[0]}</div><p>${x[1]}</p></div>`).join('');
+{const gp=g=>{const a=by(g),c=sum(a,'c');return c?sum(a,'done')/c:0},cnt=n=>n+(n>2&&n<11?' عمارات':' عمارة');
+$('ovk').innerHTML=[['عدد العمارات',P.length,''],['إجمالي التكلفة',M(T),'مليون'],['تكلفة المنجز',M(D),'مليون'],['تكلفة المتبقي',M(T-D),'مليون'],['نسبة الإنجاز',pc(T?D/T:0),'']].map(x=>`<div><span>${x[0]}</span><b>${x[1]}${x[2]?`<small>${x[2]}</small>`:''}</b></div>`).join('');
+$('ovg').innerHTML=[...G].sort((a,b)=>gp(b)-gp(a)).map(g=>{const a=by(g).sort((x,y)=>x.b-y.b),q=gp(g);return `<div class="og"><div class="oh"><button class="go" data-mg="${g}">${g}${PI}</button><small>${cnt(a.length)} · ${M(sum(a,'c'))} مليون</small><span class="ob"><i style="width:${(q*100).toFixed(1)}%"></i></span><b>${pc(q)}</b></div><div class="ot">${a.map(p=>`<button class="otl${p.p>=.45?' d':''}" style="--p:${p.p.toFixed(3)}" data-p="${p.i}" title="${p.n} · التكلفة ${Math.round(p.c).toLocaleString('en-US')} · المتبقي ${Math.round(p.r).toLocaleString('en-US')}"><b>${p.b}</b><small>${pc(p.p)}</small></button>`).join('')}</div></div>`}).join('')}
 
 const F=[['a','الكل'],['h','في التشطيبات (60% فأكثر)'],['p','في الأساسات والهيكل'],['n','لم تُسجَّل لها مرحلة']];let f='a';
 $('chips').innerHTML=F.map(x=>`<button class="chip" data-f="${x[0]}">${x[1]}</button>`).join('');
