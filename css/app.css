@@ -40,10 +40,10 @@ svg.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;str
   .tabs a{flex-direction:row;justify-content:flex-start;gap:10px;height:40px;padding:0 12px;border-radius:var(--r);font-size:14px;color:var(--mut);border:1px solid transparent}
   .tabs{overflow-y:auto}.tabs a.side{display:flex}.tabs a{flex:none}.tabs a.gap{margin-top:10px}
   .tabs .has-sub svg:last-child{display:block;width:16px;height:16px;margin-inline-start:auto;transition:transform .15s}.tabs .has-sub[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
-  .tabs .sub.open{display:flex;flex-direction:column;gap:2px;flex:none;margin-inline-start:21px;padding-inline-start:8px;border-inline-start:1px solid var(--line)}.tabs .sub a{height:34px;font-size:13px}
+  .tabs .sub.open{display:flex;flex-direction:column;gap:2px;flex:none;margin-inline-start:21px;padding-inline-start:8px;border-inline-start:1px solid var(--frame)}.tabs .sub a{height:34px;font-size:13px}
   .mob{display:none!important}
   .tabs .sec{display:block;font-size:11px;font-weight:600;color:var(--mut);padding:12px 12px 4px;opacity:.8}
-  .tabs a:hover{background:var(--soft)}.tabs a[aria-current]{background:var(--soft);color:var(--blue);font-weight:600}
+  .tabs a:hover{background:var(--soft)}.tabs a[aria-current]{background:var(--soft);color:var(--blue);font-weight:600;border-color:var(--frame)}
   .tabs .brand{display:flex;align-items:center;flex:none;height:var(--bar);margin:0 -10px 10px;padding:0 18px;border-bottom:1px solid var(--frame)}.tabs .brand img{height:38px}
   .tabs .who{display:block;margin-top:auto;color:var(--mut);font-size:12px;padding:10px 12px;border-top:1px solid var(--frame)}.tabs .who b{display:block;color:var(--ink);font-size:13px}
   .top{background:var(--card);color:var(--blue);border-bottom:1px solid var(--frame);height:var(--bar);min-height:0;padding-block:0}.top.hm .date{font-size:13px;font-weight:500;color:var(--mut);opacity:1}.top.hm .date .lg{display:inline}.top.hm .date .st{display:none}.top.hm{padding-inline:28px;gap:12px}.top .me{color:var(--ink);max-width:none}.top .me.dk{display:flex}.top .me small{color:var(--mut);opacity:1}.top .me svg{background:var(--soft);color:var(--blue)}.top img{display:none}.top .ib{color:var(--ink)}.top .ib:hover{background:var(--soft)}.top h1{font-size:18px}
