@@ -446,7 +446,7 @@ async function viewMore() {
   const u = S.user;
   const m = shell({ title: 'الإعدادات', tab: 'more', body: `<section class="card"><div class="row"><div class="grow"><h2>${esc(u.name || u.email)}</h2><p class="mut sm"><bdi>${esc(u.email)}</bdi>${u.company ? ' · ' + esc(u.company) : ''}</p></div><span class="pill plain">${ROLES[u.role]}</span></div></section>
   ${VIEWS.some(v => canView(v[0])) ? `<section class="card menu"><h2>لوحات العرض</h2>${VIEWS.filter(v => canView(v[0])).map(v => `<a href="${viewHref(v[0])}">${ic(v[3])}${v[1]}</a>`).join('')}</section>` : ''}
-  <section class="card menu">${anyUpd() ? `<a href="#/update">${ic('edit')}إدخال تحديث يومي</a>` : ''}${can('projects.edit') ? `<a href="#/project-edit/new">${ic('plus')}إدخال مشروع جديد</a>` : ''}${can('users.manage') ? `<a href="#/users">${ic('users')}المستخدمون</a><a href="#/perms">${ic('lock')}صلاحيات الأدوار</a>` : ''}
+  <section class="card menu">${anyUpd() ? `<a href="#/update">${ic('edit')}إدخال تحديث يومي</a>` : ''}${can('projects.edit') ? `<a href="#/project-edit/new">${ic('plus')}إضافة مشروع جديد</a>` : ''}${can('users.manage') ? `<a href="#/users">${ic('users')}المستخدمون</a><a href="#/perms">${ic('lock')}صلاحيات الأدوار</a>` : ''}
   ${installEvt ? `<button id="ins">${ic('plus')}تثبيت التطبيق على هذا الجهاز</button>` : ''}<button id="me">${ic('user')}تعديل بياناتي</button>${LIVE ? '' : `<button id="rs">${ic('reset')}إعادة ضبط البيانات التجريبية</button>`}<button id="so" class="dang">${ic('out')}تسجيل الخروج</button></section>` });
   $('#so', m).onclick = signOut;
   if ($('#ins', m)) $('#ins', m).onclick = async () => { const e = installEvt; if (!e) return; e.prompt(); await e.userChoice.catch(() => { }); installEvt = null; viewMore(); };
