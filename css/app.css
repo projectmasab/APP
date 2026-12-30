@@ -203,3 +203,5 @@ body.map .shell{height:100dvh;min-height:0}body.map main{max-width:none;min-heig
 @media(min-width:700px){.ft td[data-l="آخر التطورات"]{width:55%}}
 .ft td[rowspan]{vertical-align:middle;text-align:center;font-weight:600}
 @media(min-width:700px){.ft th:last-child{min-width:150px}}
+#rf{align-items:end}#rf #go{min-height:42px}
+@media(min-width:1000px){#rf.form.cols{grid-template-columns:repeat(3,1fr) auto}}

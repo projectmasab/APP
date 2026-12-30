@@ -318,7 +318,9 @@ async function viewReports(type = 'daily', date, pid = '') {
   if (!can('reports.view')) return denied();
   if (!RT[type]) type = 'daily'; date = /^\d{4}-\d\d-\d\d$/.test(date || '') ? date : today();
   const [from, to] = type === 'daily' ? [date, date] : type === 'weekly' ? weekOf(date) : monthOf(date);
-  const ps = await projects(), raw = await store.updates({ from, to, pid: pid || undefined });
+  // الفلتر: مشروع (مجموعة عمائر) بصيغة g:الاسم، أو عمارة واحدة بمعرّفها
+  const ps = await projects(), fg = pid.startsWith('g:') && ps.some(p => p.g === pid.slice(2)) ? pid.slice(2) : '', one = fg ? null : ps.find(p => p.id === pid); if (!fg && !one) pid = '';
+  const inF = id => fg ? ps.some(p => p.id === id && p.g === fg) : !one || id === one.id, raw = (await store.updates({ from, to, pid: one ? one.id : undefined })).filter(u => inF(u.pid));
   // آخر تحديث لكل مهمة داخل الفترة، والمهام «قيد العمل» و«منتهي» فقط كما في الإكسل
   const seen = new Set(), rows = raw.filter(u => !seen.has(u.tid) && seen.add(u.tid)).filter(u => u.st !== 'todo').sort((a, b) => (a.project.b - b.project.b) || (a.task.seq - b.task.seq));
   const groups = [...new Set(rows.map(r => r.pid))].map(id => rows.filter(r => r.pid === id));
@@ -326,13 +328,13 @@ async function viewReports(type = 'daily', date, pid = '') {
   const period = type === 'daily' ? dfmt(from, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : type === 'weekly' ? `من ${dfmt(from)} إلى ${dfmt(to)}` : `شهر ${dfmt(from, { month: 'long', year: 'numeric' })}`;
   const title = `${RT[type]} لتطورات العمل في المشاريع`, step = type === 'daily' ? 1 : type === 'weekly' ? 7 : 0;
   const shift = n => step ? addDays(date, n * step) : (() => { const [y, mo] = date.split('-').map(Number), d = new Date(y, mo - 1 + n, 1, 12); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`; })();
-  const link = (t, d, p = pid) => `#/reports/${t}/${d}${p ? '/' + p : ''}`;
+  const link = (t, d, p = pid) => `#/reports/${t}/${d}${p ? '/' + encodeURIComponent(p) : ''}`;
   const cols = ['م', 'اسم المشروع', 'رقم المبنى', ...(M ? ['تاريخ التقرير'] : []), 'بند الأعمال', 'وصف المهمة / الإجراءات', ...(W ? ['نسبة الإنجاز'] : []), 'الجهة المسئولة', 'الحالة', 'ملاحظات'];
   let i = 0; const cells = u => [++i, u.project.n, u.project.b, ...(M ? [u.date] : []), u.task.ph, u.task.d, ...(W ? [u.pr + '%'] : []), u.task.resp, STATUS[u.st], u.note || ''];
   const data = groups.map(g => g.map(cells));
   // التقارير الثلاثة جدول واحد: كل المشاريع بآخر مرحلة ونسبة الإنجاز (والتكلفة والمتبقي لمن يملك صلاحية التكاليف)،
   // وتحت كل مشروع تحديثات مهامه خلال الفترة. الطباعة والتصدير يعملان على هذا الجدول
-  const W2 = true, UL = type === 'daily' ? 'تحديثات اليوم' : type === 'weekly' ? 'تحديثات الأسبوع' : 'تحديثات الشهر', C = can('costs.view'), fp = ps.filter(p => !pid || p.id === pid), all = id => rows.filter(r => r.pid === id), ups = id => M ? all(id).slice(-1) : all(id);
+  const W2 = true, UL = type === 'daily' ? 'تحديثات اليوم' : type === 'weekly' ? 'تحديثات الأسبوع' : 'تحديثات الشهر', C = can('costs.view'), fp = ps.filter(p => inF(p.id)), all = id => rows.filter(r => r.pid === id), ups = id => M ? all(id).slice(-1) : all(id);
   const ucols = ['م', 'بند الأعمال', 'وصف المهمة / الإجراءات', ...(type === 'daily' ? [] : ['التاريخ', 'نسبة الإنجاز']), 'الجهة المسئولة', 'الحالة', 'ملاحظات'];
   const NT = !M, notes = id => [...new Set(all(id).map(x => (x.note || '').trim()).filter(Boolean))];
   const fcols = ['المشروع', 'آخر التطورات في المشروع', ...(NT ? ['الملاحظات'] : ['الإنجاز', ...(C ? ['التكلفة', 'المتبقي'] : []), UL])];
@@ -352,14 +354,17 @@ async function viewReports(type = 'daily', date, pid = '') {
   <div class="rhead"><div><h1>${title}</h1><p>${period} · عدد السجلات: ${rows.length} · تاريخ الطباعة: ${dfmt(today())}</p></div><img src="img/logo.png" alt="مساب"></div>
   <div class="chips noprint mob">${Object.entries(RT).map(([k, v]) => `<a class="chip" href="${link(k, date)}" ${k === type ? 'aria-current="page"' : ''}>${v.replace('التقرير ', '')}</a>`).join('')}</div>
   <div class="card form rep"><div class="row noprint"><a class="btn sm" href="${link(type, shift(-1))}">السابق</a><strong class="grow" style="text-align:center">${period}</strong><a class="btn sm" href="${link(type, shift(1))}">التالي</a></div>
-  <div class="form two noprint"><label class="f">${type === 'monthly' ? 'الشهر' : type === 'weekly' ? 'أي يوم من الأسبوع' : 'التاريخ'}<input type="${type === 'monthly' ? 'month' : 'date'}" id="d" value="${type === 'monthly' ? date.slice(0, 7) : date}"></label>
-  <label class="f">المشروع<select id="p"><option value="">كل المشاريع</option>${ps.map(p => `<option value="${esc(p.id)}" ${p.id === pid ? 'selected' : ''}>${esc(p.n)}</option>`).join('')}</select></label></div>
+  <div class="form cols noprint" id="rf"><label class="f">${type === 'monthly' ? 'الشهر' : type === 'weekly' ? 'أي يوم من الأسبوع' : 'التاريخ'}<input type="${type === 'monthly' ? 'month' : 'date'}" id="d" value="${type === 'monthly' ? date.slice(0, 7) : date}"></label>
+  <label class="f">المشروع<select id="g"><option value="">كل المشاريع</option>${[...new Set(ps.map(p => p.g))].map(g => `<option ${g === (fg || one?.g) ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select></label>
+  <label class="f">العمارة<select id="b"></select></label><button type="button" class="btn pri" id="go">عرض</button></div>
   <div class="kpis"><div class="kpi"><b>${rows.length}</b><span>عدد السجلات</span></div><div class="kpi"><b>${groups.length}</b><span>مشروعًا فيه حركة</span></div><div class="kpi alt"><b>${rows.filter(r => r.st === 'done').length}</b><span>مهمة منتهية</span></div><div class="kpi alt"><b>${rows.filter(r => r.st === 'doing').length}</b><span>مهمة قيد العمل</span></div></div>
   ${full}</div>
   ${can('reports.export') ? `<div class="row noprint"><button class="btn pri" id="pr" ${has ? '' : 'disabled'}>${ic('print')}طباعة / حفظ PDF</button><button class="btn" id="csv" ${has ? '' : 'disabled'}>${ic('down')}تصدير إلى Excel</button></div>` : ''}
   ${W2 ? '' : rows.length ? `<div class="tw"><table class="stack"><thead><tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${groups.map((g, gi) => `<tr class="gr"><td colspan="${cols.length}">${esc(g[0].project.n)} · ${g.length} ${g.length > 10 ? 'سجلًا' : 'سجلات'}</td></tr>` + data[gi].map(r => `<tr>${r.map((c, ci) => `<td data-l="${cols[ci]}">${cols[ci] === 'تاريخ التقرير' ? dfmt(c, { day: 'numeric', month: 'short' }) : cols[ci] === 'الحالة' ? stPill(g[data[gi].indexOf(r)].st) : esc(c)}</td>`).join('')}</tr>`).join('')).join('')}</tbody></table></div>` : `<p class="empty card">لا توجد تحديثات مسجلة في هذه الفترة. يظهر هنا تلقائيًا كل ما يُدخل من «إدخال تحديث يومي».</p>`}` });
   $('#d', m).onchange = e => { if (e.target.value) location.hash = link(type, type === 'monthly' ? e.target.value + '-01' : e.target.value); };
-  $('#p', m).onchange = e => { location.hash = link(type, date, e.target.value); };
+  const gS = $('#g', m), bS = $('#b', m), fillB = cur => { bS.innerHTML = '<option value="">كل العمائر</option>' + ps.filter(p => !gS.value || p.g === gS.value).map(p => `<option value="${esc(p.id)}" ${p.id === cur ? 'selected' : ''}>${esc(p.n)}</option>`).join(''); };
+  fillB(one?.id); gS.onchange = () => fillB('');
+  $('#go', m).onclick = () => { const h = link(type, date, bS.value || (gS.value ? 'g:' + gS.value : '')); if (location.hash === h) route(); else location.hash = h; };
   if ($('#pr', m)) { $('#pr', m).onclick = () => print();
     $('#csv', m).onclick = () => { const q = v => `"${String(v).replace(/"/g, '""')}"`, csv = '\ufeff' + [[title], [period], ...(W2 ? [xcols, ...xrows] : [cols, ...data.flat()])].map(r => r.map(q).join(',')).join('\r\n'), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = `masab-${type}-report-${from}.csv`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }; }
 }
