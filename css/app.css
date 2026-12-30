@@ -20,7 +20,7 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .top.hm{gap:8px}.top.hm .date{font-size:12px;opacity:.85;white-space:nowrap}.top.hm .date .lg{display:none}
 .top.hm .ib{margin:0;position:relative}.top .dot{position:absolute;top:3px;inset-inline-end:2px;min-width:16px;height:16px;padding:0 4px;border-radius:99px;background:var(--bad);color:#fff;font:700 10px/16px Alexandria,Tahoma,sans-serif;text-align:center}
-.top .me{display:flex;align-items:center;gap:7px;color:inherit;text-decoration:none;font:600 14px Alexandria,Tahoma,sans-serif;min-height:40px;max-width:46vw}.top .me span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.top .me{display:flex;align-items:center;gap:7px;color:inherit;text-decoration:none;font:600 14px Alexandria,Tahoma,sans-serif;min-height:40px;max-width:46vw}.top .me span{display:grid;line-height:1.25}.top .me b,.top .me small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.top .me small{font:400 11px "IBM Plex Sans Arabic",Tahoma,sans-serif;opacity:.8}.top .me.dk{display:none}
 .top .me svg{width:30px;height:30px;padding:5px;border-radius:50%;background:#ffffff26}
 .top .ib{border:0;background:none;color:#fff;width:40px;height:40px;border-radius:var(--r);display:grid;place-items:center;margin-inline:-8px 0}
 .top .ib:hover{background:#6a4488}
@@ -42,7 +42,7 @@ svg.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;str
   .tabs a:hover{background:var(--soft)}.tabs a[aria-current]{background:var(--soft);color:var(--blue);font-weight:600}
   .tabs .brand{display:flex;align-items:center;flex:none;height:var(--bar);margin:0 -10px 10px;padding:0 18px;border-bottom:1px solid var(--frame)}.tabs .brand img{height:38px}
   .tabs .who{display:block;margin-top:auto;color:var(--mut);font-size:12px;padding:10px 12px;border-top:1px solid var(--frame)}.tabs .who b{display:block;color:var(--ink);font-size:13px}
-  .top{background:var(--card);color:var(--blue);border-bottom:1px solid var(--frame);height:var(--bar);min-height:0;padding-block:0}.top.hm .date{font-size:13px;font-weight:500;color:var(--mut);opacity:1}.top.hm .date .lg{display:inline}.top.hm .date .st{display:none}.top.hm{padding-inline:28px;gap:12px}.top .me{color:var(--ink);max-width:none}.top .me svg{background:var(--soft);color:var(--blue)}.top img{display:none}.top .ib{color:var(--ink)}.top .ib:hover{background:var(--soft)}.top h1{font-size:18px}
+  .top{background:var(--card);color:var(--blue);border-bottom:1px solid var(--frame);height:var(--bar);min-height:0;padding-block:0}.top.hm .date{font-size:13px;font-weight:500;color:var(--mut);opacity:1}.top.hm .date .lg{display:inline}.top.hm .date .st{display:none}.top.hm{padding-inline:28px;gap:12px}.top .me{color:var(--ink);max-width:none}.top .me.dk{display:flex}.top .me small{color:var(--mut);opacity:1}.top .me svg{background:var(--soft);color:var(--blue)}.top img{display:none}.top .ib{color:var(--ink)}.top .ib:hover{background:var(--soft)}.top h1{font-size:18px}
   main{padding:20px 28px 40px}
   input[type=text],input[type=email],input[type=password],input[type=search],input[type=number],input[type=date],input[type=month],input[type=tel],select,textarea{font-size:14px}
 }

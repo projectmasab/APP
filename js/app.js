@@ -52,14 +52,15 @@ function shell({ title, sub, doc, split, back, body, tab, cls }) {
   const tabs = [['home', 'الرئيسية', 'home', true, '#/home'], ['projects', 'المشاريع', 'projects', true, '#/projects'], ['reports', 'التقارير', 'reports', can('reports.view'), '#/reports'],
     ...views.map((v, i) => [v[0] === 'map' ? 'map' : 'view-' + v[0], v[1], v[3], true, viewHref(v[0]), v[0] !== 'map', i === 0]), ['more', 'المزيد', 'more', true, '#/more']];
   document.body.className = cls || '';
+  // بطاقة المستخدم في الشريط العلوي: الاسم وتحته الدور
+  const me = `<a class="me" href="#/more" title="حسابي">${ic('user')}<span><b>${esc(S.user.name || S.user.email)}</b><small>${ROLES[S.user.role]}</small></span></a>`;
   $('#app').innerHTML = `<div class="shell">
-  ${split ? `<header class="top hm"><h1 class="vh">${esc(doc)}</h1><img src="img/logo.png" alt="مساب"><span class="grow"></span><span class="date"><span class="lg">${esc(sub)}</span><span class="st">${esc(split)}</span></span><button class="ib" id="nb" aria-label="التنبيهات" title="التنبيهات">${ic('bell')}<b class="dot hide"></b></button><a class="me" href="#/more" title="حسابي">${ic('user')}<span>${esc(title)}</span></a></header>`
-    : `<header class="top">${back ? `<a class="ib" href="${back}" aria-label="رجوع">${ic('back')}</a>` : ''}<h1>${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ''}</h1><img src="img/logo.png" alt="مساب"></header>`}
+  ${split ? `<header class="top hm"><h1 class="vh">${esc(doc)}</h1><img src="img/logo.png" alt="مساب"><span class="grow"></span><span class="date"><span class="lg">${esc(sub)}</span><span class="st">${esc(split)}</span></span><button class="ib" id="nb" aria-label="التنبيهات" title="التنبيهات">${ic('bell')}<b class="dot hide"></b></button>${me}</header>`
+    : `<header class="top">${back ? `<a class="ib" href="${back}" aria-label="رجوع">${ic('back')}</a>` : ''}<h1>${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ''}</h1><img src="img/logo.png" alt="مساب">${me.replace('class="me"', 'class="me dk"')}</header>`}
   ${LIVE ? '' : '<div class="demo noprint">وضع تجريبي: البيانات محفوظة على هذا الجهاز فقط</div>'}
   <main>${body}</main>
   <nav class="tabs" aria-label="التنقل"><div class="brand"><img src="img/logo.png" alt="مساب"></div>
-  ${tabs.filter(t => t[3]).map(t => `${t[6] ? '<div class="sec">لوحات العرض</div>' : ''}<a href="${t[4]}" data-tab="${t[0]}" class="${t[5] ? 'side' : ''}${t[0] === 'more' && views.length ? ' gap' : ''}" ${t[0] === tab ? 'aria-current="page"' : ''}>${ic(t[2])}<span>${t[1]}</span></a>`).join('')}
-  <div class="who"><b>${esc(S.user.name || S.user.email)}</b>${ROLES[S.user.role]}</div></nav></div>`;
+  ${tabs.filter(t => t[3]).map(t => `${t[6] ? '<div class="sec">لوحات العرض</div>' : ''}<a href="${t[4]}" data-tab="${t[0]}" class="${t[5] ? 'side' : ''}${t[0] === 'more' && views.length ? ' gap' : ''}" ${t[0] === tab ? 'aria-current="page"' : ''}>${ic(t[2])}<span>${t[1]}</span></a>`).join('')}</nav></div>`;
   document.title = (doc || title) + ' | ' + CONFIG.APP_NAME; scrollTo(0, 0);
   return $('main');
 }
