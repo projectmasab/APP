@@ -20,7 +20,6 @@ export const PERMS = [
   ['view.groups', 'صفحة مقارنة المجموعات', ''],
   ['view.ranking', 'صفحة ترتيب المشاريع', ''],
   ['view.stages', 'صفحة المراحل', ''],
-  ['view.table', 'صفحة الجدول الكامل', ''],
   ['view.print', 'صفحة طباعة A3', ''],
   ['users.manage', 'إدارة المستخدمين والصلاحيات', ''],
 ];
@@ -32,7 +31,6 @@ export const VIEWS = [
   ['groups', 'مقارنة المجموعات', 'view.groups', 'bars'],
   ['ranking', 'ترتيب المشاريع', 'view.ranking', 'rank'],
   ['stages', 'المراحل', 'view.stages', 'layers'],
-  ['table', 'الجدول الكامل', 'view.table', 'table'],
   ['print', 'طباعة A3', 'view.print', 'print'],
 ];
 const VIEW_PERMS = VIEWS.map(v => v[2]).filter(p => p !== 'map.view');
