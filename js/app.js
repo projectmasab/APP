@@ -40,11 +40,13 @@ const busy = async (btn, fn) => { if (btn.disabled) return; btn.disabled = true;
 addEventListener('click', e => { const a = e.target.closest?.('.tabs a.has-sub'); if (!a || !matchMedia('(min-width:900px)').matches) return; e.preventDefault(); S.repOpen = a.getAttribute('aria-expanded') !== 'true'; a.setAttribute('aria-expanded', S.repOpen); a.nextElementSibling.classList.toggle('open', S.repOpen); });
 const S = { user: null, perms: new Set(), projects: null, flt: { q: '', g: '', stage: null }, tflt: 'all', uflt: { q: '', k: 'all', n: 100 } };
 const can = p => !!S.user && S.user.active && (S.user.role === 'admin' || S.perms.has(p));
+// التحديث اليومي: بصلاحية الدور، أو بإذن خاص للمستخدم على مشاريع محددة
+const canUpd = pid => can('tasks.update') || (!!S.user?.active && !!S.upd?.has(pid)), anyUpd = () => can('tasks.update') || (!!S.user?.active && S.upd?.size > 0);
 // صفحات العرض تُظهر التكاليف، فكل واحدة تحتاج صلاحيتها مع صلاحية رؤية التكاليف
 const canView = id => { const v = VIEWS.find(x => x[0] === id); return !!v && can(v[2]) && can('costs.view'); };
 const canMap = () => canView('map');
 const viewHref = id => id === 'map' ? '#/map' : '#/view/' + id;
-async function session() { const m = await store.me(); S.user = m?.user || null; S.perms = m?.perms || new Set(); S.projects = null; }
+async function session() { const m = await store.me(); S.user = m?.user || null; S.perms = m?.perms || new Set(); S.upd = m?.upd || new Set(); S.projects = null; }
 async function projects(force) { if (force || !S.projects) S.projects = (await store.projects()).sort((a, b) => (a.g === b.g ? a.b - b.b : a.g.localeCompare(b.g, 'ar'))); return S.projects; }
 const overall = ps => { const withC = ps.filter(p => p.c > 0); if (withC.length) { const c = withC.reduce((s, p) => s + p.c, 0); return withC.reduce((s, p) => s + p.c * p.p, 0) / c; } return ps.length ? ps.reduce((s, p) => s + p.p, 0) / ps.length : 0; };
 const stPill = st => `<span class="pill ${st}">${STATUS[st]}</span>`;
@@ -145,7 +147,7 @@ async function viewHome() {
   <div class="kpis"><div class="kpi"><b>${ps.length}</b><span>${can('projects.view_all') ? 'مشروعًا في النظام' : 'مشروعًا مسندًا إليك'}</span></div>
   <div class="kpi"><b>${pct(overall(ps))}</b><span>${ps.some(p => p.c > 0) ? 'إنجاز مرجّح بالتكلفة' : 'متوسط الإنجاز'}</span></div>
   <div class="kpi alt"><b>${td.length}</b><span>تحديثًا اليوم</span></div><div class="kpi alt"><b>${wk.length}</b><span>تحديثًا هذا الأسبوع</span></div></div>
-  <div class="quick">${can('tasks.update') ? `<a href="#/update">${ic('edit')}إدخال تحديث يومي</a>` : ''}${can('reports.view') ? `<a href="#/reports/daily">${ic('reports')}تقرير اليوم</a>` : ''}${canMap() ? `<a href="#/map">${ic('map')}الخريطة المجسّمة</a>` : ''}${can('projects.edit') ? `<a href="#/project-edit/new">${ic('plus')}مشروع جديد</a>` : ''}</div>
+  <div class="quick">${anyUpd() ? `<a href="#/update">${ic('edit')}إدخال تحديث يومي</a>` : ''}${can('reports.view') ? `<a href="#/reports/daily">${ic('reports')}تقرير اليوم</a>` : ''}${canMap() ? `<a href="#/map">${ic('map')}الخريطة المجسّمة</a>` : ''}${can('projects.edit') ? `<a href="#/project-edit/new">${ic('plus')}مشروع جديد</a>` : ''}</div>
   <div class="split"><section class="card"><h2>المشاريع حسب المرحلة</h2><div class="stg">${STAGES.map((s, i) => `<a href="#/projects/stage/${i}"><span>${s}</span><span class="bar"><i style="width:${cnt[i] / mx * 100}%"></i></span><b class="num">${cnt[i]}</b></a>`).join('')}</div></section>
   <section class="card"><h2>آخر التحديثات</h2>${recent.length ? `<div class="feed">${recent.map(u => `<a href="#/project/${esc(u.pid)}/tasks"><strong>${esc(u.task.d)}</strong>${stPill(u.st)}<small>${esc(u.project.n)} · ${esc(u.user)} · ${dfmt(u.date, { day: 'numeric', month: 'short' })}</small></a>`).join('')}</div>` : '<p class="empty">لا توجد تحديثات بعد.</p>'}</section></div>` });
   if (!ps.length) m.insertAdjacentHTML('afterbegin', '<p class="note">لا توجد مشاريع مسندة إليك حتى الآن. اطلب من مدير النظام إسناد مشاريعك.</p>');
@@ -195,10 +197,10 @@ async function viewProject(id, tab = 'overview') {
     <div class="meter"><i style="width:${p.p * 100}%"></i></div>${p.t ? `<p>${esc(p.t)}</p>` : ''}</section>
     <section class="card"><h2>بيانات المشروع</h2><dl class="kv"><dt>رقم العمارة</dt><dd>${esc(p.b ?? '')}</dd><dt>البلوك</dt><dd>${esc(p.block ?? '')}</dd><dt>المدة المستهدفة</dt><dd>${p.m} شهر</dd><dt>تاريخ البداية</dt><dd>${p.start ? dfmt(p.start) : 'غير محدد'}</dd>
     ${p.c != null ? `<dt>تكلفة البناء</dt><dd>${nf(p.c)} ريال</dd><dt>تكلفة المتبقي</dt><dd>${nf(p.c * (1 - p.p))} ريال</dd>` : ''}<dt>على الخريطة</dt><dd>${p.poly ? 'نعم' : 'لم تُرسم حدود القطعة'}</dd></dl></section>
-    <div class="row">${can('tasks.update') ? `<a class="btn pri" href="#/project/${esc(id)}/tasks">${ic('check')}تحديث المهام</a>` : ''}${can('projects.edit') ? `<a class="btn" href="#/project-edit/${esc(id)}">${ic('edit')}تعديل البيانات</a>` : ''}${canMap() && p.poly ? `<a class="btn" href="#/map/${esc(p.b)}">${ic('map')}على الخريطة</a>` : ''}${can('projects.delete') ? `<button class="btn dang" id="del">${ic('trash')}حذف</button>` : ''}</div>`;
+    <div class="row">${canUpd(id) ? `<a class="btn pri" href="#/project/${esc(id)}/tasks">${ic('check')}تحديث المهام</a>` : ''}${can('projects.edit') ? `<a class="btn" href="#/project-edit/${esc(id)}">${ic('edit')}تعديل البيانات</a>` : ''}${canMap() && p.poly ? `<a class="btn" href="#/map/${esc(p.b)}">${ic('map')}على الخريطة</a>` : ''}${can('projects.delete') ? `<button class="btn dang" id="del">${ic('trash')}حذف</button>` : ''}</div>`;
     if ($('#del')) $('#del').onclick = () => { const d = sheet(`<h2>حذف المشروع؟</h2><p>سيُحذف «${esc(p.n)}» مع مهامه وسجله وملفاته نهائيًا، ولا يمكن التراجع.</p><div class="row"><button class="btn dang grow" id="yes">نعم، احذف</button><button class="btn grow" data-close>إلغاء</button></div>`); $('#yes', d).onclick = e => busy(e.target, async () => { await store.deleteProject(id); S.projects = null; d.close(); toast('تم حذف المشروع'); location.hash = '#/projects'; }); };
   } else if (tab === 'tasks') {
-    let ts = await store.tasks(id); const ed = can('tasks.update');
+    let ts = await store.tasks(id); const ed = canUpd(id);
     const draw = () => {
       const c = k => ts.filter(t => t.st === k).length, phs = [...new Set(ts.map(t => t.ph))], firstOpen = phs.find(ph => ts.some(t => t.ph === ph && t.st !== 'done'));
       const keep = new Set($$('details.ph[open]', pv).map(d => d.dataset.ph)), had = !!$('details.ph', pv);
@@ -262,8 +264,8 @@ async function viewProjectEdit(id) {
 
 // ---------- إدخال التحديث اليومي ----------
 async function viewUpdate(pid) {
-  if (!can('tasks.update')) return denied();
-  const ps = await projects(); pid ||= localStorage.getItem('masab-last-project'); if (!ps.some(p => p.id === pid)) pid = ps[0]?.id;
+  if (!anyUpd()) return denied();
+  const ps = (await projects()).filter(p => canUpd(p.id)); pid ||= localStorage.getItem('masab-last-project'); if (!ps.some(p => p.id === pid)) pid = ps[0]?.id;
   const m = shell({ title: 'إدخال تحديث يومي', back: '#/home', tab: 'home', body: ps.length ? `<label class="f">المشروع<select id="sel">${[...new Set(ps.map(p => p.g))].map(g => `<optgroup label="${esc(g)}">${ps.filter(p => p.g === g).map(p => `<option value="${esc(p.id)}" ${p.id === pid ? 'selected' : ''}>${esc(p.n)}</option>`).join('')}</optgroup>`).join('')}</select></label><div id="uv" style="display:contents"></div>` : '<p class="empty">لا توجد مشاريع مسندة إليك.</p>' });
   if (!ps.length) return;
   $('#sel', m).onchange = e => { location.hash = '#/update/' + e.target.value; };
@@ -374,7 +376,7 @@ async function viewUsers() {
 async function viewUser(id) {
   if (!can('users.manage')) return denied();
   const u = (await store.users()).find(x => x.id === id); if (!u) return denied();
-  const ps = await projects(), mem = new Set(await store.members(id)), perms = await store.perms(), self = id === S.user.id;
+  const ps = await projects(), mem = new Set(await store.members(id)), upd = new Set(await store.updaters(id)), perms = await store.perms(), self = id === S.user.id;
   const m = shell({ title: u.name || u.email, back: '#/users', tab: 'more', body: `<form class="form" novalidate><section class="card form cols">
   <label class="f full">الاسم الكامل<input type="text" name="name" value="${esc(u.name)}" required></label>
   <label class="f">البريد الإلكتروني<input type="email" value="${esc(u.email)}" dir="ltr" disabled></label><label class="f">الجوال<input type="tel" name="phone" value="${esc(u.phone)}" dir="ltr"></label>
@@ -382,11 +384,12 @@ async function viewUser(id) {
   <label class="f">الدور<select name="role" ${self ? 'disabled' : ''}>${Object.entries(ROLES).map(([k, v]) => `<option value="${k}" ${k === u.role ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
   <label class="sw full"><input type="checkbox" name="active" ${u.active ? 'checked' : ''} ${self ? 'disabled' : ''}><span>الحساب مفعّل<small>${self ? 'لا يمكنك تعطيل حسابك أو تغيير دورك بنفسك.' : 'المستخدم غير المفعّل لا يرى أي بيانات.'}</small></span></label></section>
   <section class="card" id="asg"><h2>المشاريع المسندة</h2><p class="note" id="allp">هذا الدور يرى كل المشاريع، فلا حاجة للإسناد.</p><div id="pg">${[...new Set(ps.map(p => p.g))].map(g => `<div class="grp"><label class="gh"><input type="checkbox" data-g="${esc(g)}">${esc(g)}</label>${ps.filter(p => p.g === g).map(p => `<label><input type="checkbox" name="pid" value="${esc(p.id)}" data-pg="${esc(g)}" ${mem.has(p.id) ? 'checked' : ''}>${esc(p.n)}</label>`).join('')}</div>`).join('')}</div></section>
+  <section class="card" id="updc"><h2>مشاريع التحديث اليومي</h2><p class="note">المستخدم يرى المشاريع المحددة هنا ويُدخل لها التحديث اليومي، حتى لو لم يكن لدوره صلاحية تحديث المهام.</p><div>${[...new Set(ps.map(p => p.g))].map(g => `<div class="grp"><label class="gh"><input type="checkbox" data-g="${esc(g)}" data-k="upd">${esc(g)}</label>${ps.filter(p => p.g === g).map(p => `<label><input type="checkbox" name="upd" value="${esc(p.id)}" data-pg="${esc(g)}" ${upd.has(p.id) ? 'checked' : ''}>${esc(p.n)}</label>`).join('')}</div>`).join('')}</div></section>
   <div class="row"><button class="btn pri grow">حفظ</button><a class="btn" href="#/users">إلغاء</a></div>${!self && u.role !== 'admin' && S.user.role === 'admin' ? `<button type="button" class="btn dang wide" id="delu">${ic('trash')}حذف المستخدم نهائيًا</button>` : ''}</form>` });
   if ($('#delu', m)) $('#delu', m).onclick = () => { const d = sheet(`<h2>حذف المستخدم؟</h2><p>سيُحذف حساب «${esc(u.name || u.email)}» نهائيًا ولن يستطيع الدخول. تحديثاته السابقة تبقى في السجل باسمه. لا يمكن التراجع.</p><div class="row"><button class="btn dang grow" id="yes">نعم، احذف</button><button class="btn grow" data-close>إلغاء</button></div>`); $('#yes', d).onclick = e => busy(e.target, async () => { await store.deleteUser(id); d.close(); toast('تم حذف المستخدم'); location.hash = '#/users'; }); };
-  const f = $('form', m), sync = () => { const all = f.role.value === 'admin' || !!perms[f.role.value]?.['projects.view_all']; $('#allp').classList.toggle('hide', !all); $('#pg').classList.toggle('hide', all); $$('[data-g]', f).forEach(g => { const a = $$(`[name=pid]`, f).filter(x => x.dataset.pg === g.dataset.g); g.checked = a.every(x => x.checked); g.indeterminate = !g.checked && a.some(x => x.checked); }); };
-  sync(); f.onchange = e => { if (e.target.dataset.g) $$('[name=pid]', f).filter(x => x.dataset.pg === e.target.dataset.g).forEach(x => x.checked = e.target.checked); sync(); };
-  f.onsubmit = e => { e.preventDefault(); if (!f.name.value.trim()) return toast('اكتب الاسم', true); busy($('button.pri', f), async () => { await store.saveUser({ id, name: f.name.value.trim(), phone: f.phone.value.trim(), company: f.company.value.trim(), role: self ? u.role : f.role.value, active: self ? u.active : f.active.checked }); await store.setMembers(id, $$('[name=pid]:checked', f).map(x => x.value)); if (self) await session(); toast('تم حفظ بيانات المستخدم'); location.hash = '#/users'; }); };
+  const f = $('form', m), sync = () => { const all = f.role.value === 'admin' || !!perms[f.role.value]?.['projects.view_all']; $('#allp').classList.toggle('hide', !all); $('#pg').classList.toggle('hide', all); $$('[data-g]', f).forEach(g => { const a = $$(`[name=${g.dataset.k || 'pid'}]`, f).filter(x => x.dataset.pg === g.dataset.g); g.checked = a.every(x => x.checked); g.indeterminate = !g.checked && a.some(x => x.checked); }); };
+  sync(); f.onchange = e => { if (e.target.dataset.g) $$(`[name=${e.target.dataset.k || 'pid'}]`, f).filter(x => x.dataset.pg === e.target.dataset.g).forEach(x => x.checked = e.target.checked); sync(); };
+  f.onsubmit = e => { e.preventDefault(); if (!f.name.value.trim()) return toast('اكتب الاسم', true); busy($('button.pri', f), async () => { await store.saveUser({ id, name: f.name.value.trim(), phone: f.phone.value.trim(), company: f.company.value.trim(), role: self ? u.role : f.role.value, active: self ? u.active : f.active.checked }); await store.setMembers(id, $$('[name=pid]:checked', f).map(x => x.value), $$('[name=upd]:checked', f).map(x => x.value)); if (self) await session(); toast('تم حفظ بيانات المستخدم'); location.hash = '#/users'; }); };
 }
 async function viewPerms() {
   if (!can('users.manage')) return denied();
@@ -405,7 +408,7 @@ async function viewMore() {
   const u = S.user;
   const m = shell({ title: 'الإعدادات', tab: 'more', body: `<section class="card"><div class="row"><div class="grow"><h2>${esc(u.name || u.email)}</h2><p class="mut sm"><bdi>${esc(u.email)}</bdi>${u.company ? ' · ' + esc(u.company) : ''}</p></div><span class="pill plain">${ROLES[u.role]}</span></div></section>
   ${VIEWS.some(v => canView(v[0])) ? `<section class="card menu"><h2>لوحات العرض</h2>${VIEWS.filter(v => canView(v[0])).map(v => `<a href="${viewHref(v[0])}">${ic(v[3])}${v[1]}</a>`).join('')}</section>` : ''}
-  <section class="card menu">${can('tasks.update') ? `<a href="#/update">${ic('edit')}إدخال تحديث يومي</a>` : ''}${can('projects.edit') ? `<a href="#/project-edit/new">${ic('plus')}إدخال مشروع جديد</a>` : ''}${can('users.manage') ? `<a href="#/users">${ic('users')}المستخدمون</a><a href="#/perms">${ic('lock')}صلاحيات الأدوار</a>` : ''}
+  <section class="card menu">${anyUpd() ? `<a href="#/update">${ic('edit')}إدخال تحديث يومي</a>` : ''}${can('projects.edit') ? `<a href="#/project-edit/new">${ic('plus')}إدخال مشروع جديد</a>` : ''}${can('users.manage') ? `<a href="#/users">${ic('users')}المستخدمون</a><a href="#/perms">${ic('lock')}صلاحيات الأدوار</a>` : ''}
   ${installEvt ? `<button id="ins">${ic('plus')}تثبيت التطبيق على هذا الجهاز</button>` : ''}<button id="me">${ic('user')}تعديل بياناتي</button>${LIVE ? '' : `<button id="rs">${ic('reset')}إعادة ضبط البيانات التجريبية</button>`}<button id="so" class="dang">${ic('out')}تسجيل الخروج</button></section>` });
   $('#so', m).onclick = signOut;
   if ($('#ins', m)) $('#ins', m).onclick = async () => { const e = installEvt; if (!e) return; e.prompt(); await e.userChoice.catch(() => { }); installEvt = null; viewMore(); };

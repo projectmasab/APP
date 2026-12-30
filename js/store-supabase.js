@@ -4,7 +4,7 @@ import { PERMS, today, AppError } from './common.js';
 
 const sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 const BUCKET = 'project-files', PAGE = 1000;
-let me = null, permSet = new Set(), allPerms = null;
+let me = null, permSet = new Set(), allPerms = null, updSet = new Set();
 
 const MSG = [
   [/Invalid login credentials/i, 'البريد أو كلمة المرور غير صحيحة'],
@@ -34,6 +34,7 @@ async function refreshMe() {
   me = row ? toUser(row) : { id: session.user.id, email: session.user.email, name: '', phone: '', company: '', role: 'viewer', active: false };
   const rp = ok(await sb.from('role_permissions').select('role,perm,allowed'));
   allPerms = {}; for (const r of rp) (allPerms[r.role] ??= {})[r.perm] = r.allowed;
+  updSet = new Set(ok(await sb.from('project_members').select('project_id').eq('user_id', me.id).eq('can_update', true)).map(r => r.project_id));
   permSet = new Set(me.role === 'admin' ? PERMS.map(p => p[0]) : Object.entries(allPerms[me.role] || {}).filter(e => e[1]).map(e => e[0]));
   return me;
 }
@@ -54,7 +55,7 @@ export const store = {
   onRecovery(cb) { sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') cb(); }); },
   async setPassword(password) { ok(await sb.auth.updateUser({ password })); },
   async signOut() { await sb.auth.signOut(); me = null; permSet = new Set(); },
-  async me() { await refreshMe(); return me ? { user: { ...me }, perms: new Set(permSet) } : null; },
+  async me() { await refreshMe(); return me ? { user: { ...me }, perms: new Set(permSet), upd: new Set(updSet) } : null; },
 
   async projects() {
     const rows = await all(() => sb.from('projects').select('*').order('code'));
@@ -95,12 +96,15 @@ export const store = {
     ok(await sb.from('profiles').update(row).eq('id', u.id)); await refreshMe();
   },
   async deleteUser(id) { ok(await sb.rpc('delete_user', { p_user: id })); },
-  async members(userId) { return (await all(() => sb.from('project_members').select('project_id').eq('user_id', userId))).map(r => r.project_id); },
-  async setMembers(userId, pids) {
-    const cur = new Set(await this.members(userId)), next = new Set(pids);
-    const add = [...next].filter(x => !cur.has(x)), rem = [...cur].filter(x => !next.has(x));
+  async members(userId) { return (await all(() => sb.from('project_members').select('project_id').eq('user_id', userId).eq('can_update', false))).map(r => r.project_id); },
+  async updaters(userId) { return (await all(() => sb.from('project_members').select('project_id').eq('user_id', userId).eq('can_update', true))).map(r => r.project_id); },
+  // pids: مشاريع يراها المستخدم، upd: مشاريع يُدخل لها التحديث اليومي (ويراها أيضًا)
+  async setMembers(userId, pids, upd = []) {
+    const want = new Map(pids.map(p => [p, false])); for (const p of upd) want.set(p, true);
+    const cur = new Map((await all(() => sb.from('project_members').select('project_id,can_update').eq('user_id', userId))).map(r => [r.project_id, r.can_update]));
+    const rem = [...cur.keys()].filter(p => want.get(p) !== cur.get(p)), add = [...want.keys()].filter(p => want.get(p) !== cur.get(p));
     if (rem.length) ok(await sb.from('project_members').delete().eq('user_id', userId).in('project_id', rem));
-    if (add.length) ok(await sb.from('project_members').insert(add.map(project_id => ({ project_id, user_id: userId }))));
+    if (add.length) ok(await sb.from('project_members').insert(add.map(project_id => ({ project_id, user_id: userId, can_update: want.get(project_id) }))));
   },
   async perms() { if (!allPerms) await refreshMe(); return JSON.parse(JSON.stringify(allPerms || {})); },
   async setPerm(role, perm, val) { ok(await sb.from('role_permissions').upsert({ role, perm, allowed: !!val })); await refreshMe(); },

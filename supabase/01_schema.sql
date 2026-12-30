@@ -54,8 +54,10 @@ create table if not exists public.project_finance (
 create table if not exists public.project_members (
   project_id uuid not null references public.projects(id) on delete cascade,
   user_id    uuid not null references public.profiles(id) on delete cascade,
+  can_update boolean not null default false,
   primary key (project_id, user_id)
 );
+alter table public.project_members add column if not exists can_update boolean not null default false;
 create index if not exists project_members_user on public.project_members(user_id);
 
 create table if not exists public.task_templates (
@@ -135,6 +137,17 @@ returns boolean language sql stable security definer set search_path = public as
     where m.project_id = pid and m.user_id = auth.uid() and pr.active
   );
 $$;
+
+-- تحديث مهام مشروع: بصلاحية الدور على المشاريع المرئية، أو بإذن خاص للمستخدم على هذا المشروع
+create or replace function public.can_update_project(pid uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select (public.has_perm('tasks.update') and public.can_see_project(pid)) or exists (
+    select 1 from public.project_members m
+    join public.profiles pr on pr.id = m.user_id
+    where m.project_id = pid and m.user_id = auth.uid() and m.can_update and pr.active
+  );
+$$;
+grant execute on function public.can_update_project(uuid) to authenticated;
 
 create or replace function public.try_uuid(t text)
 returns uuid language plpgsql immutable as $$
@@ -352,13 +365,13 @@ create policy templates_select on public.task_templates for select to authentica
 create policy tasks_select on public.tasks for select to authenticated
   using (public.can_see_project(project_id));
 create policy tasks_update on public.tasks for update to authenticated
-  using (public.has_perm('tasks.update') and public.can_see_project(project_id))
-  with check (public.has_perm('tasks.update') and public.can_see_project(project_id));
+  using (public.can_update_project(project_id))
+  with check (public.can_update_project(project_id));
 
 create policy updates_select on public.task_updates for select to authenticated
   using (public.can_see_project(project_id));
 create policy updates_insert on public.task_updates for insert to authenticated
-  with check (public.has_perm('tasks.update') and public.can_see_project(project_id) and user_id = auth.uid());
+  with check (public.can_update_project(project_id) and user_id = auth.uid());
 
 create policy files_select on public.files for select to authenticated
   using (public.has_perm('files.view') and public.can_see_project(project_id));

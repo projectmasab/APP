@@ -142,6 +142,7 @@ export const store = {
     await save('users', users); await refreshMe();
   },
   async members(userId) { if (userId !== me.id) need('users.manage'); return [...((await load('members'))[userId] || [])]; },
+  async updaters() { return []; },
   async setMembers(userId, pids) { need('users.manage'); await save('members', { ...await load('members'), [userId]: [...pids] }); },
   async perms() { return JSON.parse(JSON.stringify(await load('perms'))); },
   async setPerm(role, perm, val) { need('users.manage'); const p = await this.perms(); p[role][perm] = !!val; await save('perms', p); await refreshMe(); },
