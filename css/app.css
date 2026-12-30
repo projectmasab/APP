@@ -175,15 +175,19 @@ body.map .shell{height:100dvh;min-height:0}body.map main{max-width:none;min-heig
 .grp{display:grid;gap:2px;border-top:1px solid var(--line);padding-top:8px}.grp:first-child{border-top:0;padding-top:0}
 .grp label{display:flex;align-items:center;gap:10px;min-height:36px}.grp input{width:18px;height:18px;accent-color:var(--blue);flex:none}.grp .gh{font-weight:600}
 
+.psp{display:none}
+@media(min-width:700px){.ft>table>tbody>tr>td[data-l="الملاحظات"]{width:34%}}
+@media print{.ft>table>tbody>tr>td[data-l="الملاحظات"]{width:34%}}
 @media print{
-  @page{size:A4 landscape;margin:10mm}
+  @page{size:A4 landscape;margin:0 10mm}
   body{background:#fff;font-size:11px}.top,.tabs,.demo,.noprint,#toast,.fab{display:none!important}
-  .shell{padding:0!important}main{padding:0!important;max-width:none}
-  .rhead{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid var(--blue);padding-bottom:8px}.rhead img{height:46px}.rhead h1{font-size:18px}
+  .shell{padding:0!important}main{padding:9mm 0!important;max-width:none}
+  .rhead{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid var(--blue);padding-bottom:8px}.rhead img{height:74px}.rhead h1{font-size:18px}
   .tw{border:0;overflow:visible}table{font-size:10.5px}th,td{padding:4px 6px;border:1px solid #b9a9c8}.card,.tw,.kpi,.pc,details.ph{box-shadow:none}
   .stack thead{display:table-header-group!important}.stack tr{display:table-row!important}.stack td{display:table-cell!important;padding:4px 6px!important}.stack td::before{content:none!important}
   tr{break-inside:avoid}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .card.rep{border:0;padding:0;box-shadow:none;background:none}.ft a{color:inherit;text-decoration:none}.ft th,.ft td{border:1px solid #50306a!important;padding:3px 5px!important}.ft .ut{font-size:9.5px}.ft tr.hd{display:table-row!important}
+  .ft{margin-top:-6mm}.ft thead.psp{display:table-header-group!important}.ft tfoot.psp{display:table-footer-group!important}.ft .psp td{height:9mm;border:0!important;padding:0!important;background:none!important}
   .kpis{grid-template-columns:repeat(4,1fr)}.kpi{padding:6px 10px}.kpi b{font-size:16px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
