@@ -282,30 +282,34 @@ async function viewUpdate(pid) {
 }
 
 // ---------- تقرير المراحل: فلاتر (مرحلة رئيسية / فرعية / مشروع / مبنى) وحالة كل مهمة في كل مبنى ----------
-async function viewStages() {
+async function viewStages(keep) {
   if (!can('reports.view')) return denied();
   const ps = await projects(); if (!ps.length) return shell({ title: 'تقرير المراحل', tab: 'rep-stages', body: '<p class="empty">لا توجد مشاريع.</p>' });
   const tpl = S.tpl ||= (await store.tasks(ps[0].id)).map(t => ({ seq: t.seq, ph: t.ph, d: t.d }));
-  const phs = [...new Set(tpl.map(t => t.ph))], f = S.sf ||= { ph: phs[0], d: '', g: '', pid: '' };
-  if (!phs.includes(f.ph)) f.ph = phs[0];
+  // الدخول إلى الصفحة يبدأ دائمًا بفلاتر فارغة، ولا تُعرض بيانات إلا بعد الضغط على «عرض»
+  if (keep !== true || !S.sf) S.sf = { ph: '', d: '', g: '', pid: '', show: false };
+  const phs = [...new Set(tpl.map(t => t.ph))], f = S.sf;
+  if (!phs.includes(f.ph)) { f.ph = ''; f.show = false; }
   const subs = tpl.filter(t => t.ph === f.ph); if (!subs.some(t => t.d === f.d)) f.d = '';
   const gs = [...new Set(ps.map(p => p.g))]; if (!gs.includes(f.g)) f.g = '';
   const bs = ps.filter(p => !f.g || p.g === f.g); if (!bs.some(p => p.id === f.pid)) f.pid = '';
   const sel = bs.filter(p => !f.pid || p.id === f.pid), byId = Object.fromEntries(ps.map(p => [p.id, p]));
-  const rows = (await store.tasksBy({ phase: f.ph, desc: f.d || undefined, pids: sel.length === ps.length ? undefined : sel.map(p => p.id) })).filter(t => byId[t.pid]);
+  const rows = f.show ? (await store.tasksBy({ phase: f.ph, desc: f.d || undefined, pids: sel.length === ps.length ? undefined : sel.map(p => p.id) })).filter(t => byId[t.pid]) : [];
   const c = k => rows.filter(t => t.st === k).length, opt = (v, l, cur) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(l)}</option>`;
   const cols = ['المبنى', 'المرحلة الفرعية', 'الجهة المسئولة', 'الحالة', 'نسبة الإنجاز', 'ملاحظات'];
   const m = shell({ title: 'تقرير المراحل', tab: 'rep-stages', body: `<div class="card form rep">
   <div class="rhead"><div><h1>تقرير المراحل</h1><p>${esc(f.ph)}${f.d ? ' · ' + esc(f.d) : ''} · ${f.g ? esc(f.g) : 'كل المشاريع'} · تاريخ الطباعة: ${dfmt(today())}</p></div><img src="img/logo.png" alt="مساب"></div>
-  <div class="form cols noprint" id="sf"><label class="f">المرحلة الرئيسية<select name="ph">${phs.map(p => opt(p, p, f.ph)).join('')}</select></label>
-  <label class="f">المرحلة الفرعية<select name="d">${opt('', 'كل المراحل الفرعية', f.d)}${subs.map(t => opt(t.d, t.d, f.d)).join('')}</select></label>
+  <div class="form cols noprint" id="sf"><label class="f">المرحلة الرئيسية<select name="ph">${opt('', 'اختر المرحلة الرئيسية', f.ph)}${phs.map(p => opt(p, p, f.ph)).join('')}</select></label>
+  <label class="f">المرحلة الفرعية<select name="d" ${f.ph ? '' : 'disabled'}>${opt('', 'كل المراحل الفرعية', f.d)}${subs.map(t => opt(t.d, t.d, f.d)).join('')}</select></label>
   <label class="f">المشروع<select name="g">${opt('', 'كل المشاريع', f.g)}${gs.map(g => opt(g, g, f.g)).join('')}</select></label>
-  <label class="f">المبنى<select name="pid">${opt('', 'كل المباني', f.pid)}${bs.map(p => opt(p.id, p.n, f.pid)).join('')}</select></label></div>
-  <div class="kpis"><div class="kpi"><b>${sel.length}</b><span>مبنى</span></div><div class="kpi"><b>${c('done')}</b><span>مهمة منتهية</span></div><div class="kpi alt"><b>${c('doing')}</b><span>مهمة قيد العمل</span></div><div class="kpi alt"><b>${c('todo')}</b><span>مهمة لم تبدأ</span></div></div>
+  <label class="f">المبنى<select name="pid">${opt('', 'كل المباني', f.pid)}${bs.map(p => opt(p.id, p.n, f.pid)).join('')}</select></label>
+  <button type="button" class="btn pri" id="go">عرض</button></div>
+  ${!f.show ? '<p class="empty noprint">اختر المرحلة الرئيسية وبقية الفلاتر ثم اضغط «عرض».</p>' : `<div class="kpis"><div class="kpi"><b>${sel.length}</b><span>مبنى</span></div><div class="kpi"><b>${c('done')}</b><span>مهمة منتهية</span></div><div class="kpi alt"><b>${c('doing')}</b><span>مهمة قيد العمل</span></div><div class="kpi alt"><b>${c('todo')}</b><span>مهمة لم تبدأ</span></div></div>
   <div class="tw ft"><table class="stack"><thead class="psp"><tr><td colspan="6"></td></tr></thead><tfoot class="psp"><tr><td colspan="6"></td></tr></tfoot><tbody>${[...new Set(sel.map(p => p.g))].map(g => `<tr class="gr"><td colspan="6">${esc(g)}</td></tr><tr class="hd">${cols.map(x => `<th>${x}</th>`).join('')}</tr>` + sel.filter(p => p.g === g).map(p => rows.filter(t => t.pid === p.id).sort((a, b) => a.seq - b.seq).map(t => `<tr><td data-l="المبنى"><a href="#/project/${esc(p.id)}/tasks">${esc(p.n)}</a></td><td data-l="المرحلة الفرعية">${esc(t.d)}</td><td data-l="الجهة المسئولة">${esc(t.resp)}</td><td data-l="الحالة">${stPill(t.st)}</td><td data-l="نسبة الإنجاز" class="n"><bdi>${t.pr}%</bdi></td><td data-l="ملاحظات">${esc(t.note || '')}</td></tr>`).join('')).join('')).join('')}</tbody></table></div>
-  <div class="row noprint"><button class="btn pri" id="pr">${ic('print')}طباعة / حفظ PDF</button></div></div>` });
-  $('#sf', m).onchange = e => { f[e.target.name] = e.target.value; if (e.target.name === 'ph') f.d = ''; if (e.target.name === 'g') f.pid = ''; viewStages(); };
-  $('#pr', m).onclick = () => print();
+  <div class="row noprint"><button class="btn pri" id="pr">${ic('print')}طباعة / حفظ PDF</button></div>`}</div>` });
+  $('#sf', m).onchange = e => { f[e.target.name] = e.target.value; if (e.target.name === 'ph') f.d = ''; if (e.target.name === 'g') f.pid = ''; f.show = false; viewStages(true); };
+  $('#go', m).onclick = () => { if (!f.ph) return toast('اختر المرحلة الرئيسية أولًا', true); f.show = true; viewStages(true); };
+  if ($('#pr', m)) $('#pr', m).onclick = () => print();
 }
 
 // ---------- التقارير: يومي / أسبوعي / شهري (بأعمدة ملف الإكسل نفسها) ----------
