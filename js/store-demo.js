@@ -129,6 +129,7 @@ export const store = {
   },
 
   async users() { need('users.manage'); return (await load('users')).map(u => ({ ...u })); },
+  async deleteUser() { throw new AppError('حذف المستخدمين غير متاح في الوضع التجريبي'); },
   async saveUser(u) {
     const users = [...await load('users')], i = users.findIndex(x => x.id === u.id);
     if (i < 0) throw new AppError('المستخدم غير موجود');

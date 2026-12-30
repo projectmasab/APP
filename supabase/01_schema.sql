@@ -281,6 +281,21 @@ begin
 end;
 $$;
 
+-- حذف مستخدم نهائيًا: لمدير النظام فقط، ولا يحذف نفسه
+create or replace function public.delete_user(p_user uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.profiles where id = auth.uid() and role = 'admin' and active) then
+    raise exception 'لا تملك صلاحية حذف المستخدمين';
+  end if;
+  if p_user = auth.uid() then raise exception 'لا يمكنك حذف حسابك بنفسك'; end if;
+  if exists (select 1 from public.profiles where id = p_user and role = 'admin') then raise exception 'لا يمكن حذف مدير النظام'; end if;
+  delete from auth.users where id = p_user;
+end;
+$$;
+revoke all on function public.delete_user(uuid) from public, anon;
+grant execute on function public.delete_user(uuid) to authenticated;
+
 -- ---------- تفعيل RLS والسياسات ----------
 alter table public.profiles          enable row level security;
 alter table public.role_permissions  enable row level security;

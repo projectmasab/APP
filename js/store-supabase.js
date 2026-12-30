@@ -12,6 +12,7 @@ const MSG = [
   [/already registered|already been registered/i, 'هذا البريد مسجّل من قبل'],
   [/rate limit|security purposes/i, 'تم تجاوز حد رسائل البريد المسموح به مؤقتًا. انتظر قليلًا ثم أعد المحاولة'],
   [/Password should be/i, 'كلمة المرور قصيرة أو ضعيفة'],
+  [/لا يمكن حذف مدير النظام/, 'لا يمكن حذف مدير النظام'],
   [/row-level security|permission denied/i, 'لا تملك صلاحية تنفيذ هذا الإجراء'],
   [/duplicate key.*code/i, 'رمز المشروع مستخدم من قبل'],
   [/Failed to fetch|NetworkError/i, 'تعذّر الاتصال بالخادم. تحقق من الإنترنت'],
@@ -93,6 +94,7 @@ export const store = {
     if (can('users.manage')) Object.assign(row, { role: u.role, active: !!u.active });
     ok(await sb.from('profiles').update(row).eq('id', u.id)); await refreshMe();
   },
+  async deleteUser(id) { ok(await sb.rpc('delete_user', { p_user: id })); },
   async members(userId) { return (await all(() => sb.from('project_members').select('project_id').eq('user_id', userId))).map(r => r.project_id); },
   async setMembers(userId, pids) {
     const cur = new Set(await this.members(userId)), next = new Set(pids);
