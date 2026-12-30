@@ -79,7 +79,7 @@ function shell({ title, back, body, tab, cls, bare }) {
     ...views.map((v, i) => [v[0] === 'map' ? 'map' : 'view-' + v[0], v[1], v[3], true, viewHref(v[0]), v[0] !== 'map', i === 0]), ['more', 'الإعدادات', 'gear', true, '#/more']];
   document.body.className = cls || '';
   // قائمة التقارير المنسدلة في القائمة الجانبية: تُفتح تلقائيًا داخل صفحات التقارير، ويبقى اختيار المستخدم محفوظًا
-  const rep = String(tab).startsWith('rep-'), repOpen = S.repOpen ?? rep;
+  const rep = String(tab).startsWith('rep-'); if (rep && S.repOpen == null) S.repOpen = true; const repOpen = !!S.repOpen, navTop = $('nav.tabs')?.scrollTop || 0;
   // بطاقة المستخدم في الشريط العلوي: الاسم وتحته الدور
   const me = `<a class="me" href="#/more" title="حسابي">${ic('user')}<span><b>${esc(S.user.name || S.user.email)}</b><small>${ROLES[S.user.role]}</small></span></a>`;
   $('#app').innerHTML = `<div class="shell">
@@ -89,7 +89,7 @@ function shell({ title, back, body, tab, cls, bare }) {
   <nav class="tabs" aria-label="التنقل"><div class="brand"><img src="img/logo.png" alt="مساب"></div>
   ${tabs.filter(t => t[3]).map(t => t[0] === 'reports' ? `<a href="#/reports" data-tab="reports" class="has-sub${rep ? ' on' : ''}" aria-expanded="${repOpen}">${ic('reports')}<span>التقارير</span>${ic('chev')}</a><div class="sub${repOpen ? ' open' : ''}">${Object.entries(RT).map(([k, v]) => `<a href="#/reports/${k}" data-tab="rep-${k}" class="side" ${tab === 'rep-' + k ? 'aria-current="page"' : ''}><span>${v}</span></a>`).join('')}</div>`
     : `${t[6] ? '<div class="sec">لوحات العرض</div>' : ''}<a href="${t[4]}" data-tab="${t[0]}" class="${t[5] ? 'side' : ''}${t[0] === 'more' && views.length ? ' gap' : ''}" ${t[0] === tab ? 'aria-current="page"' : ''}>${ic(t[2])}<span>${t[1]}</span></a>`).join('')}</nav></div>`;
-  document.title = title + ' | ' + CONFIG.APP_NAME; scrollTo(0, 0); notices();
+  document.title = title + ' | ' + CONFIG.APP_NAME; scrollTo(0, 0); $('nav.tabs').scrollTop = navTop; notices();
   return $('main');
 }
 

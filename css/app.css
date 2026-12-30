@@ -1,3 +1,4 @@
+html{scrollbar-gutter:stable}
 /* ألوان شعار مساب: البنفسجي #50306a ودرجاته. Alexandria للعناوين، IBM Plex Sans Arabic للنص */
 :root{--blue:#50306a;--deep:#3a2050;--hot:#a678c4;--hot-ink:#9a4a12;--bg:#f6f5f9;--card:#fff;--ink:#2b1a3a;--mut:#6b5a7a;--line:#e4dceb;--soft:#f1eaf6;--frame:#50306a;--ok:#1b7f4d;--bad:#b3261e;--nav:58px;--side:216px;--bar:56px;--r:10px;--R:14px;--sh:0 1px 2px #2b1a3a0d,0 6px 20px -8px #2b1a3a1f}
 *{box-sizing:border-box;min-width:0}
