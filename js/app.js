@@ -309,8 +309,6 @@ async function viewPage(id = 'overview', b) {
   localStorage.setItem('masab-map-data', JSON.stringify({ at: new Date().toISOString(), rows }));
   const allow = VIEWS.filter(x => canView(x[0])).map(x => x[0]).join(',');
   shell({ title: v[1], tab: viewTab(id), cls: 'map', body: `<div class="mapwrap"><iframe src="map.html?t=${Date.now()}&allow=${allow}#${hash}" title="لوحات العرض" allow="fullscreen"></iframe></div>` });
-  $('.top h1').insertAdjacentHTML('afterend', `<button class="ib" id="fsb" aria-label="ملء الشاشة" title="ملء الشاشة">${ic('full')}</button>`);
-  $('#fsb').onclick = () => { const f = $('.mapwrap iframe'), x = document.fullscreenElement ? document.exitFullscreen() : f?.requestFullscreen?.(); x?.catch?.(() => { }); };
 }
 const viewMap = b => viewPage('map', b);
 // الإطار يبلّغ حين ينتقل داخليًا إلى قسم آخر (مثل «على الخريطة» من لوحة المشاريع)، فيتبعه العنوان والقائمة

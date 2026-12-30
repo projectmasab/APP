@@ -156,7 +156,8 @@ tbody tr:last-child td{border-bottom:0}
 .matrix th:not(:first-child),.matrix td:not(:first-child){text-align:center}.matrix td small{display:block;color:var(--mut)}
 .matrix input{width:18px;height:18px;accent-color:var(--blue)}
 .matrix{min-width:720px}.matrix th:first-child,.matrix td:first-child{position:sticky;inset-inline-start:0;background:var(--card);min-width:190px;box-shadow:-1px 0 0 var(--line)}.matrix th:first-child{background:var(--soft)}
-body.map .shell{height:100dvh;min-height:0}body.map main{max-width:none;min-height:0;padding:0 0 calc(var(--nav) + env(safe-area-inset-bottom))}
+/* صفحات العرض بلا شريط علوي: لكل صفحة عنوانها داخلها */
+body.map .top{display:none}body.map .shell{height:100dvh;min-height:0}body.map main{max-width:none;min-height:0;padding:0 0 calc(var(--nav) + env(safe-area-inset-bottom))}
 .mapwrap{flex:1;min-height:0;display:flex}.mapwrap iframe{flex:1;border:0;width:100%;height:100%}
 @media(min-width:900px){body.map main{padding:0}}
 .menu{display:grid}.menu a,.menu button{display:flex;align-items:center;gap:12px;min-height:46px;padding:0 4px;border:0;border-top:1px solid var(--line);background:none;text-decoration:none;color:var(--ink);font-weight:500;text-align:start;width:100%}
