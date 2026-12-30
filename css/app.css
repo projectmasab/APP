@@ -201,3 +201,5 @@ body.map .shell{height:100dvh;min-height:0}body.map main{max-width:none;min-heig
 @media(min-width:1000px){#sf.form.cols{grid-template-columns:repeat(4,1fr) auto}}
 @media(min-width:700px){.ft td[data-l="المبنى"]{white-space:nowrap}}
 @media(min-width:700px){.ft td[data-l="آخر التطورات"]{width:55%}}
+.ft td[rowspan]{vertical-align:middle;text-align:center;font-weight:600}
+@media(min-width:700px){.ft th:last-child{min-width:150px}}
