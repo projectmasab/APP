@@ -76,11 +76,11 @@ async function notices() {
 function shell({ title, back, body, tab, cls, bare }) {
   // [المعرّف، العنوان، الأيقونة، مسموح، الرابط، يظهر في القائمة الجانبية فقط]
   const views = VIEWS.filter(v => canView(v[0]));
-  const tabs = [['home', 'الرئيسية', 'home', true, '#/home'], ['projects', 'المشاريع', 'projects', true, '#/projects'], ['reports', 'التقارير', 'reports', can('reports.view'), '#/reports'],
+  const tabs = [['home', 'الرئيسية', 'home', true, '#/home'], ['projects', 'المشاريع', 'projects', true, '#/projects'], ['reports', 'التقارير', 'reports', can('reports.view') || views.length > 0, '#/reports'],
     ...views.map((v, i) => [v[0] === 'map' ? 'map' : 'view-' + v[0], v[1], v[3], true, viewHref(v[0]), v[0] !== 'map', i === 0]), ['more', 'الإعدادات', 'gear', true, '#/more']];
   document.body.className = cls || '';
   // قائمة التقارير المنسدلة في القائمة الجانبية: تُفتح تلقائيًا داخل صفحات التقارير، ويبقى اختيار المستخدم محفوظًا
-  const rep = String(tab).startsWith('rep-'); if (rep && S.repOpen == null) S.repOpen = true; const repOpen = !!S.repOpen, navTop = $('nav.tabs')?.scrollTop || 0;
+  const rep = String(tab).startsWith('rep-'), vt = tabs.filter(t => t[3] && t.length > 5), sub = rep || vt.some(t => t[0] === tab); if (sub && S.repOpen == null) S.repOpen = true; const repOpen = !!S.repOpen, navTop = $('nav.tabs')?.scrollTop || 0;
   // بطاقة المستخدم في الشريط العلوي: الاسم وتحته الدور
   const me = `<a class="me" href="#/more" title="حسابي">${ic('user')}<span><b>${esc(S.user.name || S.user.email)}</b><small>${ROLES[S.user.role]}</small></span></a>`;
   $('#app').innerHTML = `<div class="shell">
@@ -88,8 +88,9 @@ function shell({ title, back, body, tab, cls, bare }) {
   ${LIVE ? '' : '<div class="demo noprint">وضع تجريبي: البيانات محفوظة على هذا الجهاز فقط</div>'}
   <main>${bare || cls === 'map' ? `<h1 class="vh" id="pt">${esc(title)}</h1>` : `<div class="ptitle noprint">${back ? `<a class="ib" href="${back}" aria-label="رجوع">${ic('back')}</a>` : ''}<h1 id="pt">${esc(title)}</h1></div>`}${body}</main>
   <nav class="tabs" aria-label="التنقل"><div class="brand"><img src="img/logo.png" alt="مساب"></div>
-  ${tabs.filter(t => t[3]).map(t => t[0] === 'reports' ? `<a href="#/reports" data-tab="reports" class="has-sub${rep ? ' on' : ''}" aria-expanded="${repOpen}">${ic('reports')}<span>التقارير</span>${ic('chev')}</a><div class="sub${repOpen ? ' open' : ''}">${Object.entries(RT).map(([k, v]) => `<a href="#/reports/${k}" data-tab="rep-${k}" class="side" ${tab === 'rep-' + k ? 'aria-current="page"' : ''}>${ic(k)}<span>${v}</span></a>`).join('')}</div>`
-    : `${t[6] ? '<div class="sec">لوحات العرض</div>' : ''}<a href="${t[4]}" data-tab="${t[0]}" class="${t[5] ? 'side' : ''}${t[0] === 'more' && views.length ? ' gap' : ''}" ${t[0] === tab ? 'aria-current="page"' : ''}>${ic(t[2])}<span>${t[1]}</span></a>`).join('')}</nav></div>`;
+  ${tabs.filter(t => t[3]).map(t => { const lnk = (x, c) => `<a href="${x[4]}" data-tab="${x[0]}" class="${c}" ${x[0] === tab ? 'aria-current="page"' : ''}>${ic(x[2])}<span>${x[1]}</span></a>`;
+    return t[0] === 'reports' ? `<a href="#/reports" data-tab="reports" class="has-sub${sub ? ' on' : ''}" aria-expanded="${repOpen}">${ic('reports')}<span>التقارير</span>${ic('chev')}</a><div class="sub${repOpen ? ' open' : ''}">${(can('reports.view') ? Object.entries(RT) : []).map(([k, v]) => `<a href="#/reports/${k}" data-tab="rep-${k}" class="side" ${tab === 'rep-' + k ? 'aria-current="page"' : ''}>${ic(k)}<span>${v}</span></a>`).join('')}${vt.map(x => lnk(x, 'side')).join('')}</div>`
+      : vt.includes(t) ? (t[0] === 'map' ? lnk(t, 'mob') : '') : lnk(t, ''); }).join('')}</nav></div>`;
   document.title = title + ' | ' + CONFIG.APP_NAME; scrollTo(0, 0); $('nav.tabs').scrollTop = navTop; notices();
   return $('main');
 }
