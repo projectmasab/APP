@@ -37,7 +37,7 @@ svg.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;str
 
 @media(min-width:900px){
   .shell{padding-inline-start:var(--side)}
-  .tabs{inset:0 0 0 auto;width:var(--side);display:flex;flex-direction:column;gap:0;padding:0 10px 14px;border-top:0;border-left:1px solid var(--frame);background:var(--card)}
+  .tabs{inset:0 0 0 auto;width:var(--side);display:flex;flex-direction:column;gap:0;padding:0 10px 14px;border:1px solid var(--frame);border-left:0;background:var(--card);backdrop-filter:none;-webkit-backdrop-filter:none}
   .tabs a{flex-direction:row;justify-content:flex-start;gap:10px;height:34px;padding:0 12px;border-radius:var(--r);font-size:14px;color:var(--mut);border:1px solid transparent}
   .tabs{overflow-y:auto}.tabs a.side{display:flex}.tabs a{flex:none}.tabs a.gap{margin-top:4px}
   .tabs .has-sub svg:last-child{display:block;width:16px;height:16px;margin-inline-start:auto;transition:transform .15s}.tabs .has-sub[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
@@ -195,3 +195,5 @@ body.map .shell{height:100dvh;min-height:0}body.map main{max-width:none;min-heig
 @media(min-width:900px){.tabs .sub svg.ic{width:17px;height:17px}}
 @media(min-width:900px){.tabs a.mob{display:none}}
 .ft tr.pn td{background:var(--blue);color:#fff;font-size:13px}.ft tr.pn a:hover{color:#fff}.ft tr.nou td{background:none;font-weight:400;color:var(--mut);font-size:12.5px;font-family:inherit}
+@media(min-width:900px){.tabs::after{content:"";position:fixed;top:var(--bar);bottom:0;right:calc(var(--side) - 1px);border-left:1px solid var(--frame);pointer-events:none}.top{border-top:1px solid var(--frame)}}
+@media print{.tabs::after{display:none}}
