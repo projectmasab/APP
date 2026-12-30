@@ -91,7 +91,7 @@ function shell({ title, back, body, tab, cls, bare }) {
   <main>${bare || cls === 'map' ? `<h1 class="vh" id="pt">${esc(title)}</h1>` : `<div class="ptitle noprint">${back ? `<a class="ib" href="${back}" aria-label="رجوع">${ic('back')}</a>` : ''}<h1 id="pt">${esc(title)}</h1></div>`}${body}</main>
   <nav class="tabs" aria-label="التنقل"><div class="brand"><img src="img/logo.png" alt="مساب"></div>
   ${tabs.filter(t => t[3]).map(t => { const lnk = (x, c) => `<a href="${x[4]}" data-tab="${x[0]}" class="${c}" ${x[0] === tab ? 'aria-current="page"' : ''}>${ic(x[2])}<span>${x[1]}</span></a>`;
-    return t[0] === 'reports' ? `<a href="#/reports" data-tab="reports" class="has-sub${sub ? ' on' : ''}" aria-expanded="${repOpen}">${ic('reports')}<span>التقارير</span>${ic('chev')}</a><div class="sub${repOpen ? ' open' : ''}">${(can('reports.view') ? Object.entries(RT) : []).map(([k, v]) => `<a href="#/reports/${k}" data-tab="rep-${k}" class="side" ${tab === 'rep-' + k ? 'aria-current="page"' : ''}>${ic(k)}<span>${v}</span></a>`).join('')}${vt.map(x => lnk(x, 'side')).join('')}</div>`
+    return t[0] === 'reports' ? `<a href="#/reports" data-tab="reports" class="has-sub${sub ? ' on' : ''}" aria-expanded="${repOpen}">${ic('reports')}<span>التقارير</span>${ic('chev')}</a><div class="sub${repOpen ? ' open' : ''}">${(can('reports.view') ? Object.entries(RT) : []).map(([k, v]) => `<a href="#/reports/${k}" data-tab="rep-${k}" class="side" ${tab === 'rep-' + k ? 'aria-current="page"' : ''}>${ic(k)}<span>${v}</span></a>`).join('')}${can('reports.view') ? `<a href="#/stages" data-tab="rep-stages" class="side" ${tab === 'rep-stages' ? 'aria-current="page"' : ''}>${ic('layers')}<span>تقرير المراحل</span></a>` : ''}${vt.map(x => lnk(x, 'side')).join('')}</div>`
       : vt.includes(t) ? (t[0] === 'map' ? lnk(t, 'mob') : '') : lnk(t, ''); }).join('')}</nav></div>`;
   document.title = title + ' | ' + CONFIG.APP_NAME; scrollTo(0, 0); $('nav.tabs').scrollTop = navTop; notices();
   return $('main');
@@ -281,6 +281,33 @@ async function viewUpdate(pid) {
   draw(); uv.onclick = e => { const b = e.target.closest('.tk'); if (b) taskSheet(ts.find(t => t.id === b.dataset.t), n => { ts = ts.map(t => t.id === n.id ? n : t); draw(); }); };
 }
 
+// ---------- تقرير المراحل: فلاتر (مرحلة رئيسية / فرعية / مشروع / مبنى) وحالة كل مهمة في كل مبنى ----------
+async function viewStages() {
+  if (!can('reports.view')) return denied();
+  const ps = await projects(); if (!ps.length) return shell({ title: 'تقرير المراحل', tab: 'rep-stages', body: '<p class="empty">لا توجد مشاريع.</p>' });
+  const tpl = S.tpl ||= (await store.tasks(ps[0].id)).map(t => ({ seq: t.seq, ph: t.ph, d: t.d }));
+  const phs = [...new Set(tpl.map(t => t.ph))], f = S.sf ||= { ph: phs[0], d: '', g: '', pid: '' };
+  if (!phs.includes(f.ph)) f.ph = phs[0];
+  const subs = tpl.filter(t => t.ph === f.ph); if (!subs.some(t => t.d === f.d)) f.d = '';
+  const gs = [...new Set(ps.map(p => p.g))]; if (!gs.includes(f.g)) f.g = '';
+  const bs = ps.filter(p => !f.g || p.g === f.g); if (!bs.some(p => p.id === f.pid)) f.pid = '';
+  const sel = bs.filter(p => !f.pid || p.id === f.pid), byId = Object.fromEntries(ps.map(p => [p.id, p]));
+  const rows = (await store.tasksBy({ phase: f.ph, desc: f.d || undefined, pids: sel.length === ps.length ? undefined : sel.map(p => p.id) })).filter(t => byId[t.pid]);
+  const c = k => rows.filter(t => t.st === k).length, opt = (v, l, cur) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(l)}</option>`;
+  const cols = ['المبنى', 'المرحلة الفرعية', 'الجهة المسئولة', 'الحالة', 'نسبة الإنجاز', 'ملاحظات'];
+  const m = shell({ title: 'تقرير المراحل', tab: 'rep-stages', body: `<div class="card form rep">
+  <div class="rhead"><div><h1>تقرير المراحل</h1><p>${esc(f.ph)}${f.d ? ' · ' + esc(f.d) : ''} · ${f.g ? esc(f.g) : 'كل المشاريع'} · تاريخ الطباعة: ${dfmt(today())}</p></div><img src="img/logo.png" alt="مساب"></div>
+  <div class="form cols noprint" id="sf"><label class="f">المرحلة الرئيسية<select name="ph">${phs.map(p => opt(p, p, f.ph)).join('')}</select></label>
+  <label class="f">المرحلة الفرعية<select name="d">${opt('', 'كل المراحل الفرعية', f.d)}${subs.map(t => opt(t.d, t.d, f.d)).join('')}</select></label>
+  <label class="f">المشروع<select name="g">${opt('', 'كل المشاريع', f.g)}${gs.map(g => opt(g, g, f.g)).join('')}</select></label>
+  <label class="f">المبنى<select name="pid">${opt('', 'كل المباني', f.pid)}${bs.map(p => opt(p.id, p.n, f.pid)).join('')}</select></label></div>
+  <div class="kpis"><div class="kpi"><b>${sel.length}</b><span>مبنى</span></div><div class="kpi"><b>${c('done')}</b><span>مهمة منتهية</span></div><div class="kpi alt"><b>${c('doing')}</b><span>مهمة قيد العمل</span></div><div class="kpi alt"><b>${c('todo')}</b><span>مهمة لم تبدأ</span></div></div>
+  <div class="tw ft"><table class="stack"><thead class="psp"><tr><td colspan="6"></td></tr></thead><tfoot class="psp"><tr><td colspan="6"></td></tr></tfoot><tbody>${[...new Set(sel.map(p => p.g))].map(g => `<tr class="gr"><td colspan="6">${esc(g)}</td></tr><tr class="hd">${cols.map(x => `<th>${x}</th>`).join('')}</tr>` + sel.filter(p => p.g === g).map(p => rows.filter(t => t.pid === p.id).sort((a, b) => a.seq - b.seq).map(t => `<tr><td data-l="المبنى"><a href="#/project/${esc(p.id)}/tasks">${esc(p.n)}</a></td><td data-l="المرحلة الفرعية">${esc(t.d)}</td><td data-l="الجهة المسئولة">${esc(t.resp)}</td><td data-l="الحالة">${stPill(t.st)}</td><td data-l="نسبة الإنجاز" class="n"><bdi>${t.pr}%</bdi></td><td data-l="ملاحظات">${esc(t.note || '')}</td></tr>`).join('')).join('')).join('')}</tbody></table></div>
+  <div class="row noprint"><button class="btn pri" id="pr">${ic('print')}طباعة / حفظ PDF</button></div></div>` });
+  $('#sf', m).onchange = e => { f[e.target.name] = e.target.value; if (e.target.name === 'ph') f.d = ''; if (e.target.name === 'g') f.pid = ''; viewStages(); };
+  $('#pr', m).onclick = () => print();
+}
+
 // ---------- التقارير: يومي / أسبوعي / شهري (بأعمدة ملف الإكسل نفسها) ----------
 const RT = { daily: 'التقرير اليومي', weekly: 'التقرير الأسبوعي', monthly: 'التقرير الشهري' };
 async function viewReports(type = 'daily', date, pid = '') {
@@ -418,7 +445,7 @@ async function viewMore() {
 const denied = () => shell({ title: 'غير متاح', back: '#/home', tab: '', body: '<p class="empty card">لا تملك صلاحية فتح هذه الصفحة.</p>' });
 
 // ---------- التوجيه ----------
-const R = { home: viewHome, projects: viewProjects, project: viewProject, 'project-edit': viewProjectEdit, update: viewUpdate, reports: viewReports, map: viewMap, view: id => viewPage(id), users: viewUsers, user: viewUser, perms: viewPerms, more: viewMore };
+const R = { home: viewHome, projects: viewProjects, project: viewProject, 'project-edit': viewProjectEdit, update: viewUpdate, reports: viewReports, stages: viewStages, map: viewMap, view: id => viewPage(id), users: viewUsers, user: viewUser, perms: viewPerms, more: viewMore };
 let seq = 0;
 async function route() {
   if (!S.user) return viewLogin(); if (!S.user.active) return viewPending();

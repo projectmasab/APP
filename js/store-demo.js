@@ -109,6 +109,7 @@ export const store = {
   },
 
   async tasks(pid) { await sees(pid); return (await tasksOf(pid)).map(t => ({ ...t })); },
+  async tasksBy({ phase, desc, pids }) { const out = []; for (const p of (await this.projects()).filter(p => !pids || pids.includes(p.id))) out.push(...(await tasksOf(p.id)).filter(t => t.ph === phase && (!desc || t.d === desc)).map(t => ({ ...t }))); return out; },
   async updateTask(task, { st, pr, note, date }) {
     need('tasks.update'); await sees(task.pid);
     const ts = await tasksOf(task.pid), t = ts.find(x => x.id === task.id); date ||= today();

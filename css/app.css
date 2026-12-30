@@ -197,3 +197,5 @@ body.map .shell{height:100dvh;min-height:0}body.map main{max-width:none;min-heig
 .ft tr.pn td{background:var(--blue);color:#fff;font-size:13px}.ft tr.pn a:hover{color:#fff}.ft tr.nou td{background:none;font-weight:400;color:var(--mut);font-size:12.5px;font-family:inherit}
 @media(min-width:900px){.tabs::after{content:"";position:fixed;top:var(--bar);bottom:0;right:calc(var(--side) - 1px);border-left:1px solid var(--frame);pointer-events:none}.top{border-top:1px solid var(--frame)}}
 @media print{.tabs::after{display:none}}
+@media(min-width:1000px){#sf.form.cols{grid-template-columns:repeat(4,1fr)}}
+@media(min-width:700px){.ft td[data-l="المبنى"]{white-space:nowrap}}

@@ -80,6 +80,7 @@ export const store = {
   },
 
   async tasks(pid) { return ok(await sb.from('tasks').select('*').eq('project_id', pid).order('seq')).map(toTask); },
+  async tasksBy({ phase, desc, pids }) { return (await all(() => { let q = sb.from('tasks').select('*').eq('phase', phase).order('project_id').order('seq'); if (desc) q = q.eq('description', desc); if (pids) q = q.in('project_id', pids); return q; })).map(toTask); },
   async updateTask(task, { st, pr, note, date }) {
     return toTask(ok(await sb.rpc('update_task', { p_task: task.id, p_status: st, p_progress: Math.round(+pr || 0), p_note: note || '', p_date: date || today() })));
   },
