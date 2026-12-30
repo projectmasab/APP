@@ -25,8 +25,8 @@ export const PERMS = [
 export const VIEWS = [
   ['overview', 'الصورة العامة', 'view.overview', 'grid'],
   ['map', 'الخريطة', 'map.view', 'map'],
-  ['ranking', 'ترتيب المشاريع', 'view.ranking', 'rank'],
-  ['stages', 'المراحل', 'view.stages', 'layers'],
+  ['ranking', 'ترتيب المشاريع', 'view.ranking', 'bars'],
+  ['stages', 'المراحل', 'view.stages', 'steps'],
   ['print', 'طباعة A3', 'view.print', 'print'],
 ];
 const VIEW_PERMS = VIEWS.map(v => v[2]).filter(p => p !== 'map.view');
