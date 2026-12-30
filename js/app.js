@@ -24,6 +24,7 @@ const I = {
   print: '<path d="M7 8V3h10v5M7 17H4v-7h16v7h-3M7 14h10v7H7z"/>', down: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>', file: '<path d="M6 3h9l4 4v14H6zM14 3v5h5"/>', reset: '<path d="M4 5v5h5M4.600 10a8 8 0 1 1 1.700 7.500"/>',
   user: '<path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21a8 8 0 0 1 16 0"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
   grid: '<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>', board: '<path d="M4 5h16v14H4zM9.3 5v14M14.7 5v14"/>', bars: '<path d="M5 20V10M12 20V4M19 20v-7"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>',
   chev: '<path d="M6 9l6 6 6-6"/>', bell: '<path d="M6 16v-5a6 6 0 0112 0v5l2 2H4zM10 21a2 2 0 004 0"/>', rank: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>', layers: '<path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/>', table: '<path d="M4 5h16v14H4zM4 10h16M4 15h16M10 5v14"/>', full: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
 };
 const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
@@ -75,7 +76,7 @@ function shell({ title, back, body, tab, cls, bare }) {
   // [المعرّف، العنوان، الأيقونة، مسموح، الرابط، يظهر في القائمة الجانبية فقط]
   const views = VIEWS.filter(v => canView(v[0]));
   const tabs = [['home', 'الرئيسية', 'home', true, '#/home'], ['projects', 'المشاريع', 'projects', true, '#/projects'], ['reports', 'التقارير', 'reports', can('reports.view'), '#/reports'],
-    ...views.map((v, i) => [v[0] === 'map' ? 'map' : 'view-' + v[0], v[1], v[3], true, viewHref(v[0]), v[0] !== 'map', i === 0]), ['more', 'المزيد', 'more', true, '#/more']];
+    ...views.map((v, i) => [v[0] === 'map' ? 'map' : 'view-' + v[0], v[1], v[3], true, viewHref(v[0]), v[0] !== 'map', i === 0]), ['more', 'الإعدادات', 'gear', true, '#/more']];
   document.body.className = cls || '';
   // قائمة التقارير المنسدلة في القائمة الجانبية: تُفتح تلقائيًا داخل صفحات التقارير، ويبقى اختيار المستخدم محفوظًا
   const rep = String(tab).startsWith('rep-'), repOpen = S.repOpen ?? rep;
@@ -394,7 +395,7 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = 
 addEventListener('appinstalled', () => { installEvt = null; });
 async function viewMore() {
   const u = S.user;
-  const m = shell({ title: 'المزيد', tab: 'more', body: `<section class="card"><div class="row"><div class="grow"><h2>${esc(u.name || u.email)}</h2><p class="mut sm"><bdi>${esc(u.email)}</bdi>${u.company ? ' · ' + esc(u.company) : ''}</p></div><span class="pill plain">${ROLES[u.role]}</span></div></section>
+  const m = shell({ title: 'الإعدادات', tab: 'more', body: `<section class="card"><div class="row"><div class="grow"><h2>${esc(u.name || u.email)}</h2><p class="mut sm"><bdi>${esc(u.email)}</bdi>${u.company ? ' · ' + esc(u.company) : ''}</p></div><span class="pill plain">${ROLES[u.role]}</span></div></section>
   ${VIEWS.some(v => canView(v[0])) ? `<section class="card menu"><h2>لوحات العرض</h2>${VIEWS.filter(v => canView(v[0])).map(v => `<a href="${viewHref(v[0])}">${ic(v[3])}${v[1]}</a>`).join('')}</section>` : ''}
   <section class="card menu">${can('tasks.update') ? `<a href="#/update">${ic('edit')}إدخال تحديث يومي</a>` : ''}${can('projects.edit') ? `<a href="#/project-edit/new">${ic('plus')}إدخال مشروع جديد</a>` : ''}${can('users.manage') ? `<a href="#/users">${ic('users')}المستخدمون</a><a href="#/perms">${ic('lock')}صلاحيات الأدوار</a>` : ''}
   ${installEvt ? `<button id="ins">${ic('plus')}تثبيت التطبيق على هذا الجهاز</button>` : ''}<button id="me">${ic('user')}تعديل بياناتي</button>${LIVE ? '' : `<button id="rs">${ic('reset')}إعادة ضبط البيانات التجريبية</button>`}<button id="so" class="dang">${ic('out')}تسجيل الخروج</button></section>` });
