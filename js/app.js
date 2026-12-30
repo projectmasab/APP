@@ -48,7 +48,20 @@ const overall = ps => { const withC = ps.filter(p => p.c > 0); if (withC.length)
 const stPill = st => `<span class="pill ${st}">${STATUS[st]}</span>`;
 
 // ---------- الهيكل ----------
-function shell({ title, sub, doc, split, back, body, tab, cls }) {
+// التنبيهات في الشريط العلوي: حسابات تنتظر التفعيل (لمن يدير المستخدمين) وتحديثات اليوم. تُجلب مرة كل دقيقة
+let ntc = null;
+async function notices() {
+  try {
+    if (!ntc || Date.now() - ntc.at > 60000) { const t = today(); ntc = { at: Date.now(), pend: can('users.manage') ? (await store.users()).filter(u => !u.active) : [], td: await store.updates({ from: t, to: t }) }; }
+  } catch { ntc ||= { at: 0, pend: [], td: [] }; }
+  const nb = $('#nb'); if (!nb) return;
+  const { pend, td } = ntc, n = pend.length + td.length, d = $('.dot', nb);
+  d.textContent = n > 99 ? '99+' : n; d.classList.toggle('hide', !n);
+  nb.onclick = () => sheet(`<h2>التنبيهات</h2>${!n ? '<p class="empty">لا توجد تنبيهات جديدة.</p>' : ''}
+    ${pend.length ? `<h3>حسابات تنتظر التفعيل (${pend.length})</h3><div class="feed">${pend.slice(0, 20).map(u => `<a href="#/user/${esc(u.id)}"><strong>${esc(u.name || u.email)}</strong><span class="pill off">غير مفعّل</span><small><bdi>${esc(u.email)}</bdi></small></a>`).join('')}</div>` : ''}
+    ${td.length ? `<h3>تحديثات اليوم (${td.length})</h3><div class="feed">${td.slice(0, 30).map(u => `<a href="#/project/${esc(u.pid)}/tasks"><strong>${esc(u.task.d)}</strong>${stPill(u.st)}<small>${esc(u.project.n)} · ${esc(u.user)}</small></a>`).join('')}</div>` : ''}`);
+}
+function shell({ title, back, body, tab, cls, bare }) {
   // [المعرّف، العنوان، الأيقونة، مسموح، الرابط، يظهر في القائمة الجانبية فقط]
   const views = VIEWS.filter(v => canView(v[0]));
   const tabs = [['home', 'الرئيسية', 'home', true, '#/home'], ['projects', 'المشاريع', 'projects', true, '#/projects'], ['reports', 'التقارير', 'reports', can('reports.view'), '#/reports'],
@@ -59,14 +72,13 @@ function shell({ title, sub, doc, split, back, body, tab, cls }) {
   // بطاقة المستخدم في الشريط العلوي: الاسم وتحته الدور
   const me = `<a class="me" href="#/more" title="حسابي">${ic('user')}<span><b>${esc(S.user.name || S.user.email)}</b><small>${ROLES[S.user.role]}</small></span></a>`;
   $('#app').innerHTML = `<div class="shell">
-  ${split ? `<header class="top hm"><h1 class="vh">${esc(doc)}</h1><img src="img/logo.png" alt="مساب"><span class="grow"></span><span class="date"><span class="lg">${esc(sub)}</span><span class="st">${esc(split)}</span></span><button class="ib" id="nb" aria-label="التنبيهات" title="التنبيهات">${ic('bell')}<b class="dot hide"></b></button>${me}</header>`
-    : `<header class="top">${back ? `<a class="ib" href="${back}" aria-label="رجوع">${ic('back')}</a>` : ''}<h1>${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ''}</h1><img src="img/logo.png" alt="مساب">${me.replace('class="me"', 'class="me dk"')}</header>`}
+  <header class="top hm"><img src="img/logo.png" alt="مساب"><span class="grow"></span><span class="date"><span class="lg">${dfmt(today(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span><span class="st">${dfmt(today(), { day: 'numeric', month: 'short' })}</span></span><button class="ib" id="nb" aria-label="التنبيهات" title="التنبيهات">${ic('bell')}<b class="dot hide"></b></button>${me}</header>
   ${LIVE ? '' : '<div class="demo noprint">وضع تجريبي: البيانات محفوظة على هذا الجهاز فقط</div>'}
-  <main>${body}</main>
+  <main>${bare || cls === 'map' ? `<h1 class="vh" id="pt">${esc(title)}</h1>` : `<div class="ptitle noprint">${back ? `<a class="ib" href="${back}" aria-label="رجوع">${ic('back')}</a>` : ''}<h1 id="pt">${esc(title)}</h1></div>`}${body}</main>
   <nav class="tabs" aria-label="التنقل"><div class="brand"><img src="img/logo.png" alt="مساب"></div>
   ${tabs.filter(t => t[3]).map(t => t[0] === 'reports' ? `<a href="#/reports" data-tab="reports" class="has-sub${rep ? ' on' : ''}" aria-expanded="${repOpen}">${ic('reports')}<span>التقارير</span>${ic('chev')}</a><div class="sub${repOpen ? ' open' : ''}">${Object.entries(RT).map(([k, v]) => `<a href="#/reports/${k}" data-tab="rep-${k}" class="side" ${tab === 'rep-' + k ? 'aria-current="page"' : ''}><span>${v}</span></a>`).join('')}</div>`
     : `${t[6] ? '<div class="sec">لوحات العرض</div>' : ''}<a href="${t[4]}" data-tab="${t[0]}" class="${t[5] ? 'side' : ''}${t[0] === 'more' && views.length ? ' gap' : ''}" ${t[0] === tab ? 'aria-current="page"' : ''}>${ic(t[2])}<span>${t[1]}</span></a>`).join('')}</nav></div>`;
-  document.title = (doc || title) + ' | ' + CONFIG.APP_NAME; scrollTo(0, 0);
+  document.title = title + ' | ' + CONFIG.APP_NAME; scrollTo(0, 0); notices();
   return $('main');
 }
 
@@ -108,7 +120,7 @@ function viewPending() {
   <button class="btn pri wide" id="re">تحديث الحالة</button><button class="btn wide" id="so">تسجيل الخروج</button></div></div>`;
   $('#re').onclick = () => enter(); $('#so').onclick = signOut;
 }
-async function signOut() { await store.signOut(); try { localStorage.removeItem('masab-map-data'); } catch { } S.user = null; S.projects = null; S.flt = { q: '', g: '', stage: null }; S.tflt = 'all'; S.uflt = { q: '', k: 'all', n: 100 }; location.hash = ''; viewLogin(); }
+async function signOut() { await store.signOut(); ntc = null; try { localStorage.removeItem('masab-map-data'); } catch { } S.user = null; S.projects = null; S.flt = { q: '', g: '', stage: null }; S.tflt = 'all'; S.uflt = { q: '', k: 'all', n: 100 }; location.hash = ''; viewLogin(); }
 async function enter() { await session(); if (!S.user) return viewLogin(); if (!S.user.active) return viewPending(); if (!location.hash || location.hash === '#/login') location.hash = '#/home'; else route(); }
 
 // ---------- الرئيسية ----------
@@ -116,8 +128,7 @@ async function viewHome() {
   const ps = await projects(), t = today(), [wf, wt] = weekOf(t);
   const wk = await store.updates({ from: wf, to: wt }), td = wk.filter(u => u.date === t), recent = await store.updates({ limit: 8 });
   const cnt = STAGES.map((_, i) => ps.filter(p => p.f === i).length), mx = Math.max(1, ...cnt);
-  // الشريط العلوي في الرئيسية يحمل الترحيب والتاريخ بدل عنوان الصفحة
-  const m = shell({ title: S.user.name || S.user.email, sub: dfmt(t, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), doc: 'الرئيسية', split: dfmt(t, { day: 'numeric', month: 'short' }), tab: 'home', body: `
+  const m = shell({ title: 'الرئيسية', bare: true, tab: 'home', body: `
   <div class="kpis"><div class="kpi"><b>${ps.length}</b><span>${can('projects.view_all') ? 'مشروعًا في النظام' : 'مشروعًا مسندًا إليك'}</span></div>
   <div class="kpi"><b>${pct(overall(ps))}</b><span>${ps.some(p => p.c > 0) ? 'إنجاز مرجّح بالتكلفة' : 'متوسط الإنجاز'}</span></div>
   <div class="kpi alt"><b>${td.length}</b><span>تحديثًا اليوم</span></div><div class="kpi alt"><b>${wk.length}</b><span>تحديثًا هذا الأسبوع</span></div></div>
@@ -125,14 +136,6 @@ async function viewHome() {
   <div class="split"><section class="card"><h2>المشاريع حسب المرحلة</h2><div class="stg">${STAGES.map((s, i) => `<a href="#/projects/stage/${i}"><span>${s}</span><span class="bar"><i style="width:${cnt[i] / mx * 100}%"></i></span><b class="num">${cnt[i]}</b></a>`).join('')}</div></section>
   <section class="card"><h2>آخر التحديثات</h2>${recent.length ? `<div class="feed">${recent.map(u => `<a href="#/project/${esc(u.pid)}/tasks"><strong>${esc(u.task.d)}</strong>${stPill(u.st)}<small>${esc(u.project.n)} · ${esc(u.user)} · ${dfmt(u.date, { day: 'numeric', month: 'short' })}</small></a>`).join('')}</div>` : '<p class="empty">لا توجد تحديثات بعد.</p>'}</section></div>` });
   if (!ps.length) m.insertAdjacentHTML('afterbegin', '<p class="note">لا توجد مشاريع مسندة إليك حتى الآن. اطلب من مدير النظام إسناد مشاريعك.</p>');
-  // التنبيهات: حسابات تنتظر التفعيل (لمن يدير المستخدمين) وتحديثات اليوم
-  const pend = can('users.manage') ? (await store.users().catch(() => [])).filter(u => !u.active) : [], nb = $('#nb'), n = pend.length + td.length;
-  if (nb) {
-    if (n) { const d = $('.dot', nb); d.textContent = n > 99 ? '99+' : n; d.classList.remove('hide'); }
-    nb.onclick = () => sheet(`<h2>التنبيهات</h2>${!n ? '<p class="empty">لا توجد تنبيهات جديدة.</p>' : ''}
-    ${pend.length ? `<h3>حسابات تنتظر التفعيل (${pend.length})</h3><div class="feed">${pend.slice(0, 20).map(u => `<a href="#/user/${esc(u.id)}"><strong>${esc(u.name || u.email)}</strong><span class="pill off">غير مفعّل</span><small><bdi>${esc(u.email)}</bdi></small></a>`).join('')}</div>` : ''}
-    ${td.length ? `<h3>تحديثات اليوم (${td.length})</h3><div class="feed">${td.slice(0, 30).map(u => `<a href="#/project/${esc(u.pid)}/tasks"><strong>${esc(u.task.d)}</strong>${stPill(u.st)}<small>${esc(u.project.n)} · ${esc(u.user)}</small></a>`).join('')}</div>` : ''}`);
-  }
 }
 
 // ---------- المشاريع ----------
@@ -301,7 +304,7 @@ async function viewReports(type = 'daily', date, pid = '') {
 const viewTab = id => id === 'map' ? 'map' : 'view-' + id;
 function viewChrome(id) {
   const v = VIEWS.find(x => x[0] === id), tab = viewTab(id);
-  $('.top h1').textContent = v[1]; document.title = v[1] + ' | ' + CONFIG.APP_NAME;
+  $('#pt').textContent = v[1]; document.title = v[1] + ' | ' + CONFIG.APP_NAME;
   document.querySelectorAll('.tabs a').forEach(a => a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
 }
 async function viewPage(id = 'overview', b) {
