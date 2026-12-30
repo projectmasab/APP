@@ -342,15 +342,15 @@ grant execute on function public.has_perm(text), public.can_see_project(uuid), p
 -- ---------- مصفوفة الصلاحيات الافتراضية (تُعدَّل لاحقًا من شاشة الصلاحيات) ----------
 insert into public.role_permissions (role, perm, allowed)
 select r.role, p.perm, (r.role || ':' || p.perm) = any (array[
-  'exec:projects.view_all','exec:costs.view','exec:reports.view','exec:reports.export','exec:files.view','exec:map.view','exec:view.overview','exec:view.board','exec:view.groups','exec:view.ranking','exec:view.stages','exec:view.table','exec:view.print',
-  'pm:projects.edit','pm:tasks.update','pm:costs.view','pm:reports.view','pm:reports.export','pm:files.view','pm:files.upload','pm:files.delete','pm:map.view','pm:view.overview','pm:view.board','pm:view.groups','pm:view.ranking','pm:view.stages','pm:view.table','pm:view.print',
+  'exec:projects.view_all','exec:costs.view','exec:reports.view','exec:reports.export','exec:files.view','exec:map.view','exec:view.overview','exec:view.board','exec:view.ranking','exec:view.stages','exec:view.table','exec:view.print',
+  'pm:projects.edit','pm:tasks.update','pm:costs.view','pm:reports.view','pm:reports.export','pm:files.view','pm:files.upload','pm:files.delete','pm:map.view','pm:view.overview','pm:view.board','pm:view.ranking','pm:view.stages','pm:view.table','pm:view.print',
   'engineer:tasks.update','engineer:reports.view','engineer:files.view','engineer:files.upload',
   'contractor:tasks.update','contractor:files.view','contractor:files.upload',
   'viewer:reports.view','viewer:files.view'])
 from (values ('exec'),('pm'),('engineer'),('contractor'),('viewer')) r(role)
 cross join (values ('projects.view_all'),('projects.edit'),('projects.delete'),('tasks.update'),('costs.view'),
   ('reports.view'),('reports.export'),('files.view'),('files.upload'),('files.delete'),('map.view'),('users.manage'),
-  ('view.overview'),('view.board'),('view.groups'),('view.ranking'),('view.stages'),('view.table'),('view.print')) p(perm)
+  ('view.overview'),('view.board'),('view.ranking'),('view.stages'),('view.table'),('view.print')) p(perm)
 on conflict (role, perm) do nothing;
 
 -- ---------- مكان حفظ ملفات المشاريع (Supabase Storage) ----------
