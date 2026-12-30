@@ -16,7 +16,6 @@ export const PERMS = [
   ['files.delete', 'حذف الملفات', ''],
   ['view.overview', 'صفحة الصورة العامة', 'صفحات العرض كلها تحتاج أيضًا صلاحية رؤية التكاليف'],
   ['map.view', 'صفحة الخريطة المجسّمة', ''],
-  ['view.board', 'صفحة لوحة المشاريع', ''],
   ['view.ranking', 'صفحة ترتيب المشاريع', ''],
   ['view.stages', 'صفحة المراحل', ''],
   ['view.print', 'صفحة طباعة A3', ''],
@@ -26,7 +25,6 @@ export const PERMS = [
 export const VIEWS = [
   ['overview', 'الصورة العامة', 'view.overview', 'grid'],
   ['map', 'الخريطة', 'map.view', 'map'],
-  ['board-view', 'لوحة المشاريع', 'view.board', 'board'],
   ['ranking', 'ترتيب المشاريع', 'view.ranking', 'rank'],
   ['stages', 'المراحل', 'view.stages', 'layers'],
   ['print', 'طباعة A3', 'view.print', 'print'],
