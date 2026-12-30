@@ -24,7 +24,7 @@ const I = {
   print: '<path d="M7 8V3h10v5M7 17H4v-7h16v7h-3M7 14h10v7H7z"/>', down: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>', file: '<path d="M6 3h9l4 4v14H6zM14 3v5h5"/>', reset: '<path d="M4 5v5h5M4.600 10a8 8 0 1 1 1.700 7.500"/>',
   user: '<path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21a8 8 0 0 1 16 0"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
   grid: '<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>', board: '<path d="M4 5h16v14H4zM9.3 5v14M14.7 5v14"/>', bars: '<path d="M5 20V10M12 20V4M19 20v-7"/>',
-  bell: '<path d="M6 16v-5a6 6 0 0112 0v5l2 2H4zM10 21a2 2 0 004 0"/>', rank: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>', layers: '<path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/>', table: '<path d="M4 5h16v14H4zM4 10h16M4 15h16M10 5v14"/>', full: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  chev: '<path d="M6 9l6 6 6-6"/>', bell: '<path d="M6 16v-5a6 6 0 0112 0v5l2 2H4zM10 21a2 2 0 004 0"/>', rank: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>', layers: '<path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/>', table: '<path d="M4 5h16v14H4zM4 10h16M4 15h16M10 5v14"/>', full: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
 };
 const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 let toastT; const toast = (m, bad) => { const t = $('#toast'); t.textContent = m; t.className = 'on' + (bad ? ' bad' : ''); clearTimeout(toastT); toastT = setTimeout(() => t.className = '', bad ? 5000 : 2600); };
@@ -34,6 +34,8 @@ $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet' || e.ta
 const busy = async (btn, fn) => { if (btn.disabled) return; btn.disabled = true; try { await fn(); } catch (e) { oops(e); } finally { btn.disabled = false; } };
 
 // ---------- الحالة ----------
+// الضغط على «التقارير» في القائمة الجانبية (الكمبيوتر) يفتح قائمتها ويغلقها؛ على الجوال يبقى رابطًا عاديًا
+addEventListener('click', e => { const a = e.target.closest?.('.tabs a.has-sub'); if (!a || !matchMedia('(min-width:900px)').matches) return; e.preventDefault(); S.repOpen = a.getAttribute('aria-expanded') !== 'true'; a.setAttribute('aria-expanded', S.repOpen); a.nextElementSibling.classList.toggle('open', S.repOpen); });
 const S = { user: null, perms: new Set(), projects: null, flt: { q: '', g: '', stage: null }, tflt: 'all', uflt: { q: '', k: 'all', n: 100 } };
 const can = p => !!S.user && S.user.active && (S.user.role === 'admin' || S.perms.has(p));
 // صفحات العرض تُظهر التكاليف، فكل واحدة تحتاج صلاحيتها مع صلاحية رؤية التكاليف
@@ -52,6 +54,8 @@ function shell({ title, sub, doc, split, back, body, tab, cls }) {
   const tabs = [['home', 'الرئيسية', 'home', true, '#/home'], ['projects', 'المشاريع', 'projects', true, '#/projects'], ['reports', 'التقارير', 'reports', can('reports.view'), '#/reports'],
     ...views.map((v, i) => [v[0] === 'map' ? 'map' : 'view-' + v[0], v[1], v[3], true, viewHref(v[0]), v[0] !== 'map', i === 0]), ['more', 'المزيد', 'more', true, '#/more']];
   document.body.className = cls || '';
+  // قائمة التقارير المنسدلة في القائمة الجانبية: تُفتح تلقائيًا داخل صفحات التقارير، ويبقى اختيار المستخدم محفوظًا
+  const rep = String(tab).startsWith('rep-'), repOpen = S.repOpen ?? rep;
   // بطاقة المستخدم في الشريط العلوي: الاسم وتحته الدور
   const me = `<a class="me" href="#/more" title="حسابي">${ic('user')}<span><b>${esc(S.user.name || S.user.email)}</b><small>${ROLES[S.user.role]}</small></span></a>`;
   $('#app').innerHTML = `<div class="shell">
@@ -60,7 +64,8 @@ function shell({ title, sub, doc, split, back, body, tab, cls }) {
   ${LIVE ? '' : '<div class="demo noprint">وضع تجريبي: البيانات محفوظة على هذا الجهاز فقط</div>'}
   <main>${body}</main>
   <nav class="tabs" aria-label="التنقل"><div class="brand"><img src="img/logo.png" alt="مساب"></div>
-  ${tabs.filter(t => t[3]).map(t => `${t[6] ? '<div class="sec">لوحات العرض</div>' : ''}<a href="${t[4]}" data-tab="${t[0]}" class="${t[5] ? 'side' : ''}${t[0] === 'more' && views.length ? ' gap' : ''}" ${t[0] === tab ? 'aria-current="page"' : ''}>${ic(t[2])}<span>${t[1]}</span></a>`).join('')}</nav></div>`;
+  ${tabs.filter(t => t[3]).map(t => t[0] === 'reports' ? `<a href="#/reports" data-tab="reports" class="has-sub${rep ? ' on' : ''}" aria-expanded="${repOpen}">${ic('reports')}<span>التقارير</span>${ic('chev')}</a><div class="sub${repOpen ? ' open' : ''}">${Object.entries(RT).map(([k, v]) => `<a href="#/reports/${k}" data-tab="rep-${k}" class="side" ${tab === 'rep-' + k ? 'aria-current="page"' : ''}><span>${v}</span></a>`).join('')}</div>`
+    : `${t[6] ? '<div class="sec">لوحات العرض</div>' : ''}<a href="${t[4]}" data-tab="${t[0]}" class="${t[5] ? 'side' : ''}${t[0] === 'more' && views.length ? ' gap' : ''}" ${t[0] === tab ? 'aria-current="page"' : ''}>${ic(t[2])}<span>${t[1]}</span></a>`).join('')}</nav></div>`;
   document.title = (doc || title) + ' | ' + CONFIG.APP_NAME; scrollTo(0, 0);
   return $('main');
 }
@@ -276,9 +281,9 @@ async function viewReports(type = 'daily', date, pid = '') {
   const cols = ['م', 'اسم المشروع', 'رقم المبنى', ...(M ? ['تاريخ التقرير'] : []), 'بند الأعمال', 'وصف المهمة / الإجراءات', ...(W ? ['نسبة الإنجاز'] : []), 'الجهة المسئولة', 'الحالة', 'ملاحظات'];
   let i = 0; const cells = u => [++i, u.project.n, u.project.b, ...(M ? [u.date] : []), u.task.ph, u.task.d, ...(W ? [u.pr + '%'] : []), u.task.resp, STATUS[u.st], u.note || ''];
   const data = groups.map(g => g.map(cells));
-  const m = shell({ title: 'التقارير', tab: 'reports', body: `
+  const m = shell({ title: RT[type], tab: 'rep-' + type, body: `
   <div class="rhead"><div><h1>${title}</h1><p>${period} · عدد السجلات: ${rows.length} · تاريخ الطباعة: ${dfmt(today())}</p></div><img src="img/logo.png" alt="مساب"></div>
-  <div class="chips noprint">${Object.entries(RT).map(([k, v]) => `<a class="chip" href="${link(k, date)}" ${k === type ? 'aria-current="page"' : ''}>${v.replace('التقرير ', '')}</a>`).join('')}</div>
+  <div class="chips noprint mob">${Object.entries(RT).map(([k, v]) => `<a class="chip" href="${link(k, date)}" ${k === type ? 'aria-current="page"' : ''}>${v.replace('التقرير ', '')}</a>`).join('')}</div>
   <div class="card form noprint"><div class="row"><a class="btn sm" href="${link(type, shift(-1))}">السابق</a><strong class="grow" style="text-align:center">${period}</strong><a class="btn sm" href="${link(type, shift(1))}">التالي</a></div>
   <div class="form two"><label class="f">${type === 'monthly' ? 'الشهر' : type === 'weekly' ? 'أي يوم من الأسبوع' : 'التاريخ'}<input type="${type === 'monthly' ? 'month' : 'date'}" id="d" value="${type === 'monthly' ? date.slice(0, 7) : date}"></label>
   <label class="f">المشروع<select id="p"><option value="">كل المشاريع</option>${ps.map(p => `<option value="${esc(p.id)}" ${p.id === pid ? 'selected' : ''}>${esc(p.n)}</option>`).join('')}</select></label></div></div>
