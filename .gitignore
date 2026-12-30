@@ -1,0 +1,8 @@
+file.txt
+.env*
+*.local
+.claude/
+Thumbs.db
+.DS_Store
+supabase/.temp/
+private/

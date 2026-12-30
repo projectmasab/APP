@@ -1,0 +1,10 @@
+@font-face{font-family:'Alexandria';font-weight:500;font-display:swap;src:url(../fonts/Alexandria-500-ar.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+200C-200F,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:'Alexandria';font-weight:500;font-display:swap;src:url(../fonts/Alexandria-500-lat.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-200B,U+2010-206F}
+@font-face{font-family:'Alexandria';font-weight:700;font-display:swap;src:url(../fonts/Alexandria-700-ar.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+200C-200F,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:'Alexandria';font-weight:700;font-display:swap;src:url(../fonts/Alexandria-700-lat.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-200B,U+2010-206F}
+@font-face{font-family:'IBM Plex Sans Arabic';font-weight:400;font-display:swap;src:url(../fonts/IBMPlexSansArabic-400-ar.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+200C-200F,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:'IBM Plex Sans Arabic';font-weight:400;font-display:swap;src:url(../fonts/IBMPlexSansArabic-400-lat.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-200B,U+2010-206F}
+@font-face{font-family:'IBM Plex Sans Arabic';font-weight:500;font-display:swap;src:url(../fonts/IBMPlexSansArabic-500-ar.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+200C-200F,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:'IBM Plex Sans Arabic';font-weight:500;font-display:swap;src:url(../fonts/IBMPlexSansArabic-500-lat.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-200B,U+2010-206F}
+@font-face{font-family:'IBM Plex Sans Arabic';font-weight:600;font-display:swap;src:url(../fonts/IBMPlexSansArabic-600-ar.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+200C-200F,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:'IBM Plex Sans Arabic';font-weight:600;font-display:swap;src:url(../fonts/IBMPlexSansArabic-600-lat.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-200B,U+2010-206F}

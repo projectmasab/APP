@@ -1,0 +1,398 @@
+// إدارة مشاريع مساب: واجهة التطبيق (تعمل على الموبايل والكمبيوتر من المتصفح)
+import { CONFIG } from './config.js';
+import { ROLES, PERMS, VIEWS, STAGES, STAGE_TO_MAP, STATUS, FILE_CATS, GROUPS, today, addDays, weekOf, monthOf, AppError } from './common.js';
+
+const LIVE = !!(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY);
+const { store } = await import(LIVE ? './store-supabase.js' : './store-demo.js');
+
+// ---------- أدوات ----------
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const pct = p => `<bdi>${(Math.round(p * 1000) / 10).toString()}%</bdi>`;
+const nf = v => `<bdi>${Math.round(v).toLocaleString('en-US')}</bdi>`;
+const mil = v => `<bdi>${(v / 1e6).toFixed(2)}</bdi> مليون`;
+const dfmt = (s, o = { day: 'numeric', month: 'long', year: 'numeric' }) => s ? new Date(String(s).slice(0, 10) + 'T12:00:00').toLocaleDateString('ar-EG-u-nu-latn', o) : '';
+const tfmt = s => s ? new Date(s).toLocaleString('ar-EG-u-nu-latn', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+const size = b => b > 1048576 ? (b / 1048576).toFixed(1) + ' م.ب' : Math.max(1, Math.round(b / 1024)) + ' ك.ب';
+const digits = s => String(s).replace(/[٠-٩]/g, c => c.charCodeAt(0) - 1632);
+const I = {
+  home: '<path d="M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6"/>', projects: '<path d="M4 21V7l8-4 8 4v14M9 21v-5h6v5M9 9h.01M15 9h.01M9 13h.01M15 13h.01"/>',
+  reports: '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/>', map: '<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/>',
+  more: '<path d="M4 6h16M4 12h16M4 18h16"/>', back: '<path d="M9 5l7 7-7 7"/>', plus: '<path d="M12 5v14M5 12h14"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>',
+  users: '<path d="M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.500 10a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7M21 19v-1a4 4 0 0 0-3-3.800M15.500 3.200a3.500 3.500 0 0 1 0 6.700"/>',
+  lock: '<path d="M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3"/>', out: '<path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/>', check: '<path d="M5 12l5 5 9-10"/>',
+  print: '<path d="M7 8V3h10v5M7 17H4v-7h16v7h-3M7 14h10v7H7z"/>', down: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>', file: '<path d="M6 3h9l4 4v14H6zM14 3v5h5"/>', reset: '<path d="M4 5v5h5M4.600 10a8 8 0 1 1 1.700 7.500"/>',
+  user: '<path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21a8 8 0 0 1 16 0"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
+  grid: '<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>', board: '<path d="M4 5h16v14H4zM9.3 5v14M14.7 5v14"/>', bars: '<path d="M5 20V10M12 20V4M19 20v-7"/>',
+  bell: '<path d="M6 16v-5a6 6 0 0112 0v5l2 2H4zM10 21a2 2 0 004 0"/>', rank: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>', layers: '<path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/>', table: '<path d="M4 5h16v14H4zM4 10h16M4 15h16M10 5v14"/>', full: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+};
+const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+let toastT; const toast = (m, bad) => { const t = $('#toast'); t.textContent = m; t.className = 'on' + (bad ? ' bad' : ''); clearTimeout(toastT); toastT = setTimeout(() => t.className = '', bad ? 5000 : 2600); };
+const oops = e => { if (!(e instanceof AppError)) console.error(e); toast(e?.message || 'حدث خطأ غير متوقع', true); };
+const sheet = html => { const d = $('#sheet'); d.innerHTML = `<div class="sh"><button class="x" data-close aria-label="إغلاق">×</button>${html}</div>`; if (!d.open) d.showModal(); return d; };
+$('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet' || e.target.closest('[data-close]')) $('#sheet').close(); });
+const busy = async (btn, fn) => { if (btn.disabled) return; btn.disabled = true; try { await fn(); } catch (e) { oops(e); } finally { btn.disabled = false; } };
+
+// ---------- الحالة ----------
+const S = { user: null, perms: new Set(), projects: null, flt: { q: '', g: '', stage: null }, tflt: 'all', uflt: { q: '', k: 'all', n: 100 } };
+const can = p => !!S.user && S.user.active && (S.user.role === 'admin' || S.perms.has(p));
+// صفحات العرض تُظهر التكاليف، فكل واحدة تحتاج صلاحيتها مع صلاحية رؤية التكاليف
+const canView = id => { const v = VIEWS.find(x => x[0] === id); return !!v && can(v[2]) && can('costs.view'); };
+const canMap = () => canView('map');
+const viewHref = id => id === 'map' ? '#/map' : '#/view/' + id;
+async function session() { const m = await store.me(); S.user = m?.user || null; S.perms = m?.perms || new Set(); S.projects = null; }
+async function projects(force) { if (force || !S.projects) S.projects = (await store.projects()).sort((a, b) => (a.g === b.g ? a.b - b.b : a.g.localeCompare(b.g, 'ar'))); return S.projects; }
+const overall = ps => { const withC = ps.filter(p => p.c > 0); if (withC.length) { const c = withC.reduce((s, p) => s + p.c, 0); return withC.reduce((s, p) => s + p.c * p.p, 0) / c; } return ps.length ? ps.reduce((s, p) => s + p.p, 0) / ps.length : 0; };
+const stPill = st => `<span class="pill ${st}">${STATUS[st]}</span>`;
+
+// ---------- الهيكل ----------
+function shell({ title, sub, doc, split, back, body, tab, cls }) {
+  // [المعرّف، العنوان، الأيقونة، مسموح، الرابط، يظهر في القائمة الجانبية فقط]
+  const views = VIEWS.filter(v => canView(v[0]));
+  const tabs = [['home', 'الرئيسية', 'home', true, '#/home'], ['projects', 'المشاريع', 'projects', true, '#/projects'], ['reports', 'التقارير', 'reports', can('reports.view'), '#/reports'],
+    ...views.map((v, i) => [v[0] === 'map' ? 'map' : 'view-' + v[0], v[1], v[3], true, viewHref(v[0]), v[0] !== 'map', i === 0]), ['more', 'المزيد', 'more', true, '#/more']];
+  document.body.className = cls || '';
+  $('#app').innerHTML = `<div class="shell">
+  ${split ? `<header class="top hm"><h1 class="vh">${esc(doc)}</h1><img src="img/logo.png" alt="مساب"><span class="grow"></span><span class="date"><span class="lg">${esc(sub)}</span><span class="st">${esc(split)}</span></span><button class="ib" id="nb" aria-label="التنبيهات" title="التنبيهات">${ic('bell')}<b class="dot hide"></b></button><a class="me" href="#/more" title="حسابي">${ic('user')}<span>${esc(title)}</span></a></header>`
+    : `<header class="top">${back ? `<a class="ib" href="${back}" aria-label="رجوع">${ic('back')}</a>` : ''}<h1>${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ''}</h1><img src="img/logo.png" alt="مساب"></header>`}
+  ${LIVE ? '' : '<div class="demo noprint">وضع تجريبي: البيانات محفوظة على هذا الجهاز فقط</div>'}
+  <main>${body}</main>
+  <nav class="tabs" aria-label="التنقل"><div class="brand"><img src="img/logo.png" alt="مساب"></div>
+  ${tabs.filter(t => t[3]).map(t => `${t[6] ? '<div class="sec">لوحات العرض</div>' : ''}<a href="${t[4]}" data-tab="${t[0]}" class="${t[5] ? 'side' : ''}${t[0] === 'more' && views.length ? ' gap' : ''}" ${t[0] === tab ? 'aria-current="page"' : ''}>${ic(t[2])}<span>${t[1]}</span></a>`).join('')}
+  <div class="who"><b>${esc(S.user.name || S.user.email)}</b>${ROLES[S.user.role]}</div></nav></div>`;
+  document.title = (doc || title) + ' | ' + CONFIG.APP_NAME; scrollTo(0, 0);
+  return $('main');
+}
+
+// ---------- الدخول ----------
+async function viewLogin(mode = 'in', msg = '') {
+  document.body.className = '';
+  const acc = LIVE ? [] : await store.demoAccounts();
+  $('#app').innerHTML = `<div class="login"><form class="box" novalidate>
+  <img class="logo" src="img/logo.png" alt="مساب"><h1>${esc(CONFIG.APP_NAME)}</h1>
+  <p class="sub">${mode === 'up' ? 'إنشاء حساب جديد' : mode === 'reset' ? 'استعادة كلمة المرور' : 'تسجيل الدخول'}</p>
+  ${msg ? `<p class="note">${esc(msg)}</p>` : ''}<p class="err hide" id="err"></p>
+  ${mode === 'up' ? `<label class="f">الاسم الكامل<input type="text" name="name" autocomplete="name" required></label>
+  <div class="form two"><label class="f">الجوال<input type="tel" name="phone" autocomplete="tel" dir="ltr"></label><label class="f">الجهة / الشركة<input type="text" name="company"></label></div>` : ''}
+  <label class="f">البريد الإلكتروني<input type="email" name="email" autocomplete="email" dir="ltr" required></label>
+  ${mode !== 'reset' && (LIVE || mode !== 'up') ? `<label class="f">كلمة المرور<input type="password" name="password" autocomplete="${mode === 'up' ? 'new-password' : 'current-password'}" dir="ltr" minlength="8" required></label>` : ''}
+  <button class="btn pri wide">${mode === 'up' ? 'إنشاء الحساب' : mode === 'reset' ? 'إرسال رابط الاستعادة' : 'دخول'}</button>
+  <div class="row" style="justify-content:center">
+  ${mode !== 'in' ? '<button type="button" class="lnk" data-m="in">لدي حساب، تسجيل الدخول</button>' : '<button type="button" class="lnk" data-m="up">إنشاء حساب جديد</button><button type="button" class="lnk" data-m="reset">نسيت كلمة المرور</button>'}</div>
+  ${mode === 'up' ? '<p class="note">بعد إنشاء الحساب يفعّله مدير النظام ويحدد دورك والمشاريع المسندة إليك.</p>' : ''}
+  ${acc.length && mode === 'in' ? `<p class="note">الوضع التجريبي: ادخل بأحد الحسابات التالية لتجربة كل دور.</p><div class="demo-acc">${acc.map(a => `<button type="button" data-demo="${esc(a.id)}"><span><strong>${esc(a.name)}</strong></span><small>${ROLES[a.role]}${a.active ? '' : ' (غير مفعّل)'}</small></button>`).join('')}</div>` : ''}
+  </form></div>`;
+  const f = $('form'), err = m => { $('#err').textContent = m; $('#err').classList.remove('hide'); };
+  f.onclick = e => { const m = e.target.dataset.m, d = e.target.closest('[data-demo]'); if (m) viewLogin(m); if (d) store.signInDemo(d.dataset.demo).then(enter, oops); };
+  f.onsubmit = e => {
+    e.preventDefault(); const v = Object.fromEntries(new FormData(f)); v.email = (v.email || '').trim().toLowerCase();
+    if (!f.checkValidity()) return err(mode === 'up' && !v.name ? 'اكتب الاسم الكامل' : !/^\S+@\S+\.\S+$/.test(v.email) ? 'اكتب بريدًا إلكترونيًا صحيحًا' : 'كلمة المرور 8 أحرف على الأقل');
+    busy($('button.pri', f), async () => {
+      try {
+        if (mode === 'reset') { await store.resetPassword(v.email); return viewLogin('in', 'أرسلنا رابط استعادة كلمة المرور إلى بريدك.'); }
+        await (mode === 'up' ? store.signUp(v) : store.signIn(v)); await enter();
+      } catch (x) { if (!(x instanceof AppError)) console.error(x); err(x.message || 'تعذّر تنفيذ الطلب'); }
+    });
+  };
+}
+function viewPending() {
+  document.body.className = '';
+  $('#app').innerHTML = `<div class="login"><div class="box"><img class="logo" src="img/logo.png" alt="مساب"><h1>حسابك بانتظار التفعيل</h1>
+  <p class="note">تم تسجيل حسابك (${esc(S.user.email)}). سيفعّله مدير النظام ويحدد دورك والمشاريع المسندة إليك، ثم تستطيع الدخول.</p>
+  <button class="btn pri wide" id="re">تحديث الحالة</button><button class="btn wide" id="so">تسجيل الخروج</button></div></div>`;
+  $('#re').onclick = () => enter(); $('#so').onclick = signOut;
+}
+async function signOut() { await store.signOut(); try { localStorage.removeItem('masab-map-data'); } catch { } S.user = null; S.projects = null; S.flt = { q: '', g: '', stage: null }; S.tflt = 'all'; S.uflt = { q: '', k: 'all', n: 100 }; location.hash = ''; viewLogin(); }
+async function enter() { await session(); if (!S.user) return viewLogin(); if (!S.user.active) return viewPending(); if (!location.hash || location.hash === '#/login') location.hash = '#/home'; else route(); }
+
+// ---------- الرئيسية ----------
+async function viewHome() {
+  const ps = await projects(), t = today(), [wf, wt] = weekOf(t);
+  const wk = await store.updates({ from: wf, to: wt }), td = wk.filter(u => u.date === t), recent = await store.updates({ limit: 8 });
+  const cnt = STAGES.map((_, i) => ps.filter(p => p.f === i).length), mx = Math.max(1, ...cnt);
+  // الشريط العلوي في الرئيسية يحمل الترحيب والتاريخ بدل عنوان الصفحة
+  const m = shell({ title: S.user.name || S.user.email, sub: dfmt(t, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), doc: 'الرئيسية', split: dfmt(t, { day: 'numeric', month: 'short' }), tab: 'home', body: `
+  <div class="kpis"><div class="kpi"><b>${ps.length}</b><span>${can('projects.view_all') ? 'مشروعًا في النظام' : 'مشروعًا مسندًا إليك'}</span></div>
+  <div class="kpi"><b>${pct(overall(ps))}</b><span>${ps.some(p => p.c > 0) ? 'إنجاز مرجّح بالتكلفة' : 'متوسط الإنجاز'}</span></div>
+  <div class="kpi alt"><b>${td.length}</b><span>تحديثًا اليوم</span></div><div class="kpi alt"><b>${wk.length}</b><span>تحديثًا هذا الأسبوع</span></div></div>
+  <div class="quick">${can('tasks.update') ? `<a href="#/update">${ic('edit')}إدخال تحديث يومي</a>` : ''}${can('reports.view') ? `<a href="#/reports/daily">${ic('reports')}تقرير اليوم</a>` : ''}${canMap() ? `<a href="#/map">${ic('map')}الخريطة المجسّمة</a>` : ''}${can('projects.edit') ? `<a href="#/project-edit/new">${ic('plus')}مشروع جديد</a>` : ''}</div>
+  <div class="split"><section class="card"><h2>المشاريع حسب المرحلة</h2><div class="stg">${STAGES.map((s, i) => `<a href="#/projects/stage/${i}"><span>${s}</span><span class="bar"><i style="width:${cnt[i] / mx * 100}%"></i></span><b class="num">${cnt[i]}</b></a>`).join('')}</div></section>
+  <section class="card"><h2>آخر التحديثات</h2>${recent.length ? `<div class="feed">${recent.map(u => `<a href="#/project/${esc(u.pid)}/tasks"><strong>${esc(u.task.d)}</strong>${stPill(u.st)}<small>${esc(u.project.n)} · ${esc(u.user)} · ${dfmt(u.date, { day: 'numeric', month: 'short' })}</small></a>`).join('')}</div>` : '<p class="empty">لا توجد تحديثات بعد.</p>'}</section></div>` });
+  if (!ps.length) m.insertAdjacentHTML('afterbegin', '<p class="note">لا توجد مشاريع مسندة إليك حتى الآن. اطلب من مدير النظام إسناد مشاريعك.</p>');
+  // التنبيهات: حسابات تنتظر التفعيل (لمن يدير المستخدمين) وتحديثات اليوم
+  const pend = can('users.manage') ? (await store.users().catch(() => [])).filter(u => !u.active) : [], nb = $('#nb'), n = pend.length + td.length;
+  if (nb) {
+    if (n) { const d = $('.dot', nb); d.textContent = n > 99 ? '99+' : n; d.classList.remove('hide'); }
+    nb.onclick = () => sheet(`<h2>التنبيهات</h2>${!n ? '<p class="empty">لا توجد تنبيهات جديدة.</p>' : ''}
+    ${pend.length ? `<h3>حسابات تنتظر التفعيل (${pend.length})</h3><div class="feed">${pend.slice(0, 20).map(u => `<a href="#/user/${esc(u.id)}"><strong>${esc(u.name || u.email)}</strong><span class="pill off">غير مفعّل</span><small><bdi>${esc(u.email)}</bdi></small></a>`).join('')}</div>` : ''}
+    ${td.length ? `<h3>تحديثات اليوم (${td.length})</h3><div class="feed">${td.slice(0, 30).map(u => `<a href="#/project/${esc(u.pid)}/tasks"><strong>${esc(u.task.d)}</strong>${stPill(u.st)}<small>${esc(u.project.n)} · ${esc(u.user)}</small></a>`).join('')}</div>` : ''}`);
+  }
+}
+
+// ---------- المشاريع ----------
+const pCard = p => `<a class="pc" href="#/project/${esc(p.id)}"><span class="no">${esc(p.b ?? '')}</span><strong>${esc(p.n)}</strong><span class="num">${pct(p.p)}</span><small>${esc(p.g)} · ${STAGES[p.f]}</small><span class="meter"><i style="width:${p.p * 100}%"></i></span></a>`;
+async function viewProjects(a, b) {
+  if (a === 'stage') S.flt = { q: '', g: '', stage: +b }; else if (a === 'all') S.flt = { q: '', g: '', stage: null };
+  const ps = await projects(), gs = [...new Set(ps.map(p => p.g))];
+  const m = shell({ title: 'المشاريع', tab: 'projects', body: `
+  <input type="search" id="q" placeholder="ابحث برقم العمارة أو اسم المشروع" value="${esc(S.flt.q)}" aria-label="بحث">
+  <div class="chips" id="gs"></div><p class="mut sm" id="cnt"></p><div class="plist" id="list"></div>
+  ${can('projects.edit') ? `<a class="btn pri fab" href="#/project-edit/new">${ic('plus')}مشروع جديد</a>` : ''}` });
+  const draw = () => {
+    const q = digits(S.flt.q.trim()), f = ps.filter(p => (!S.flt.g || p.g === S.flt.g) && (S.flt.stage == null || p.f === S.flt.stage) && (!q || `${p.n} ${p.g} ${p.b} ${p.code}`.includes(q)));
+    $('#gs').innerHTML = `<button class="chip" data-g="" aria-pressed="${!S.flt.g && S.flt.stage == null}">الكل <b>${ps.length}</b></button>` + (S.flt.stage != null ? `<button class="chip" aria-pressed="true" data-g="">المرحلة: ${STAGES[S.flt.stage]} ×</button>` : '') + gs.map(g => `<button class="chip" data-g="${esc(g)}" aria-pressed="${S.flt.g === g}">${esc(g)} <b>${ps.filter(p => p.g === g).length}</b></button>`).join('');
+    $('#cnt').innerHTML = f.length ? `المعروض ${f.length} من ${ps.length}، ومتوسط إنجازها ${pct(overall(f))}` : '';
+    $('#list').innerHTML = f.map(pCard).join('') || '<p class="empty">لا يوجد مشروع مطابق.</p>';
+  };
+  draw(); $('#q').oninput = e => { S.flt.q = e.target.value; draw(); };
+  $('#gs').onclick = e => { const c = e.target.closest('[data-g]'); if (c) { S.flt.g = c.dataset.g; if (!c.dataset.g) S.flt.stage = null; draw(); } };
+}
+
+function taskSheet(t, done) {
+  let st = t.st;
+  const d = sheet(`<h2>${esc(t.d)}</h2><p class="mut sm">${esc(t.ph)} · ${esc(t.resp)} · المدة ${t.dur} يوم</p>
+  <div class="seg" id="st">${Object.entries(STATUS).map(([k, v]) => `<button type="button" data-st="${k}">${v}</button>`).join('')}</div>
+  <label class="f" id="prw">نسبة إنجاز المهمة: <bdi id="prv"></bdi><input type="range" id="pr" min="0" max="95" step="5" value="${t.st === 'doing' ? t.pr : 50}"></label>
+  <label class="f">تاريخ التقرير<input type="date" id="dt" value="${today()}" max="${today()}"></label>
+  <label class="f">ملاحظات الموقع<textarea id="nt" placeholder="اختياري">${esc(t.note)}</textarea></label>
+  <button class="btn pri wide" id="sv">حفظ التحديث</button>`);
+  const draw = () => { $$('#st button', d).forEach(b => b.setAttribute('aria-pressed', b.dataset.st === st)); $('#prw', d).classList.toggle('hide', st !== 'doing'); $('#prv', d).textContent = $('#pr', d).value + '%'; };
+  draw(); $('#st', d).onclick = e => { if (e.target.dataset.st) { st = e.target.dataset.st; draw(); } }; $('#pr', d).oninput = draw;
+  $('#sv', d).onclick = e => busy(e.target, async () => { const n = await store.updateTask(t, { st, pr: +$('#pr', d).value, note: $('#nt', d).value.trim(), date: $('#dt', d).value || today() }); S.projects = null; d.close(); toast('تم حفظ التحديث وإضافته إلى التقارير'); done(n); });
+}
+const tRow = (t, ed) => `<button class="tk" data-t="${esc(t.id)}" ${ed ? '' : 'disabled'}><span class="sq">${t.seq}</span><span>${esc(t.d)}</span>${stPill(t.st)}<small>${esc(t.resp)}${t.st === 'doing' ? ` · <bdi>${t.pr}%</bdi>` : ''}${t.note ? ' · ' + esc(t.note) : ''}</small></button>`;
+
+async function viewProject(id, tab = 'overview') {
+  const p = (await projects()).find(x => x.id === id);
+  if (!p) return shell({ title: 'المشروع', back: '#/projects', tab: 'projects', body: '<p class="empty">المشروع غير موجود أو غير مسند إليك.</p>' });
+  const tabs = [['overview', 'نظرة عامة', true], ['tasks', 'المهام', true], ['files', 'الملفات', can('files.view')], ['log', 'السجل', true]];
+  const m = shell({ title: p.n, back: '#/projects', tab: 'projects', body: `<div class="chips noprint">${tabs.filter(t => t[2]).map(t => `<a class="chip" href="#/project/${esc(id)}/${t[0]}" ${t[0] === tab ? 'aria-current="page"' : ''}>${t[1]}</a>`).join('')}</div><div id="pv" style="display:contents"><p class="empty">جارٍ التحميل…</p></div>` });
+  const pv = $('#pv', m);
+  if (tab === 'overview') {
+    pv.innerHTML = `<section class="card hero"><p class="mut sm">${esc(p.g)}${p.code ? ' · ' + esc(p.code) : ''}</p><div class="row"><span class="big">${pct(p.p)}</span><span class="grow">نسبة الإنجاز<br><small class="mut">${p.mode === 'auto' ? 'محسوبة تلقائيًا من المهام' : 'مدخلة يدويًا'}</small></span><span class="pill plain">${STAGES[p.f]}</span></div>
+    <div class="meter"><i style="width:${p.p * 100}%"></i></div>${p.t ? `<p>${esc(p.t)}</p>` : ''}</section>
+    <section class="card"><h2>بيانات المشروع</h2><dl class="kv"><dt>رقم العمارة</dt><dd>${esc(p.b ?? '')}</dd><dt>البلوك</dt><dd>${esc(p.block ?? '')}</dd><dt>المدة المستهدفة</dt><dd>${p.m} شهر</dd><dt>تاريخ البداية</dt><dd>${p.start ? dfmt(p.start) : 'غير محدد'}</dd>
+    ${p.c != null ? `<dt>تكلفة البناء</dt><dd>${nf(p.c)} ريال</dd><dt>تكلفة المتبقي</dt><dd>${nf(p.c * (1 - p.p))} ريال</dd>` : ''}<dt>على الخريطة</dt><dd>${p.poly ? 'نعم' : 'لم تُرسم حدود القطعة'}</dd></dl></section>
+    <div class="row">${can('tasks.update') ? `<a class="btn pri" href="#/project/${esc(id)}/tasks">${ic('check')}تحديث المهام</a>` : ''}${can('projects.edit') ? `<a class="btn" href="#/project-edit/${esc(id)}">${ic('edit')}تعديل البيانات</a>` : ''}${canMap() && p.poly ? `<a class="btn" href="#/map/${esc(p.b)}">${ic('map')}على الخريطة</a>` : ''}${can('projects.delete') ? `<button class="btn dang" id="del">${ic('trash')}حذف</button>` : ''}</div>`;
+    if ($('#del')) $('#del').onclick = () => { const d = sheet(`<h2>حذف المشروع؟</h2><p>سيُحذف «${esc(p.n)}» مع مهامه وسجله وملفاته نهائيًا، ولا يمكن التراجع.</p><div class="row"><button class="btn dang grow" id="yes">نعم، احذف</button><button class="btn grow" data-close>إلغاء</button></div>`); $('#yes', d).onclick = e => busy(e.target, async () => { await store.deleteProject(id); S.projects = null; d.close(); toast('تم حذف المشروع'); location.hash = '#/projects'; }); };
+  } else if (tab === 'tasks') {
+    let ts = await store.tasks(id); const ed = can('tasks.update');
+    const draw = () => {
+      const c = k => ts.filter(t => t.st === k).length, phs = [...new Set(ts.map(t => t.ph))], firstOpen = phs.find(ph => ts.some(t => t.ph === ph && t.st !== 'done'));
+      const keep = new Set($$('details.ph[open]', pv).map(d => d.dataset.ph)), had = !!$('details.ph', pv);
+      pv.innerHTML = `<div class="chips">${[['all', 'الكل', ts.length], ['doing', STATUS.doing, c('doing')], ['todo', STATUS.todo, c('todo')], ['done', STATUS.done, c('done')]].map(([k, l, n]) => `<button class="chip" data-f="${k}" aria-pressed="${S.tflt === k}">${l} <b>${n}</b></button>`).join('')}</div>
+      ${ed ? '' : '<p class="note">للعرض فقط: لا تملك صلاحية تحديث المهام.</p>'}` + (phs.map(ph => {
+        const all = ts.filter(t => t.ph === ph), a = all.filter(t => S.tflt === 'all' || t.st === S.tflt); if (!a.length) return '';
+        const dn = all.filter(t => t.st === 'done').length, act = all.some(t => t.st === 'doing');
+        const open = had ? keep.has(ph) : (S.tflt !== 'all' || act || ph === firstOpen);
+        return `<details class="ph ${dn === all.length ? 'alld' : act ? 'act' : ''}" data-ph="${esc(ph)}" ${open ? 'open' : ''}><summary><span>${esc(ph)}</span><small>${dn} / ${all.length}</small></summary>${a.map(t => tRow(t, ed)).join('')}</details>`;
+      }).join('') || '<p class="empty">لا توجد مهام بهذه الحالة.</p>');
+    };
+    draw();
+    pv.onclick = e => { const f = e.target.closest('[data-f]'), b = e.target.closest('.tk'); if (f) { S.tflt = f.dataset.f; $$('details.ph', pv).forEach(d => d.remove()); draw(); } else if (b && ed) taskSheet(ts.find(t => t.id === b.dataset.t), n => { ts = ts.map(t => t.id === n.id ? n : t); draw(); }); };
+  } else if (tab === 'files' && can('files.view')) {
+    const draw = async () => {
+      const fs = await store.files(id);
+      pv.innerHTML = (can('files.upload') ? `<form class="card form" id="up"><h2>رفع ملفات إلى المشروع</h2><div class="form two"><label class="f">التصنيف<select name="cat">${FILE_CATS.map(c => `<option>${c}</option>`).join('')}</select></label><label class="f">الملفات<input type="file" name="f" multiple required style="min-height:46px;border:1.5px solid var(--frame);border-radius:4px;padding:8px;width:100%"></label></div><button class="btn pri">${ic('plus')}رفع</button></form>` : '') +
+        `<section class="card"><h2>ملفات المشروع (${fs.length})</h2>${fs.length ? FILE_CATS.filter(c => fs.some(f => f.cat === c)).map(c => `<h3 class="mut" style="margin:12px 0 2px">${c}</h3>` + fs.filter(f => f.cat === c).map(f => `<div class="frow"><strong>${esc(f.name)}</strong><span class="acts"><button class="btn sm" data-open="${esc(f.id)}">${ic('down')}فتح</button>${can('files.delete') ? `<button class="btn sm dang" data-rm="${esc(f.id)}" aria-label="حذف ${esc(f.name)}">${ic('trash')}</button>` : ''}</span><small>${size(f.size)} · ${esc(f.by)} · ${tfmt(f.at)}</small></div>`).join('')).join('') : '<p class="empty">لم يُرفع أي ملف لهذا المشروع بعد.</p>'}</section>`;
+      const up = $('#up', pv); if (up) up.onsubmit = e => { e.preventDefault(); busy($('button', up), async () => { const files = [...up.f.files]; for (const f of files) await store.upload(id, up.cat.value, f); toast(files.length > 1 ? `تم رفع ${files.length} ملفات` : 'تم رفع الملف'); await draw(); }); };
+      pv.onclick = e => { const o = e.target.closest('[data-open]'), r = e.target.closest('[data-rm]'), f = fs.find(x => x.id === (o || r)?.dataset[o ? 'open' : 'rm']); if (!f) return;
+        if (o) busy(o, async () => { const u = await store.fileUrl(f), a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; if (!/^(image|application\/pdf)/.test(f.mime)) a.download = f.name; document.body.append(a); a.click(); a.remove(); });
+        else { const d = sheet(`<h2>حذف الملف؟</h2><p>سيُحذف «${esc(f.name)}» نهائيًا.</p><div class="row"><button class="btn dang grow" id="yes">نعم، احذف</button><button class="btn grow" data-close>إلغاء</button></div>`); $('#yes', d).onclick = ev => busy(ev.target, async () => { await store.removeFile(f); d.close(); toast('تم حذف الملف'); await draw(); }); } };
+    };
+    await draw();
+  } else {
+    const us = await store.updates({ pid: id, limit: 200 });
+    pv.innerHTML = `<section class="card"><h2>سجل تحديثات المشروع</h2>${us.length ? `<div class="feed">${us.map(u => `<div><strong>${esc(u.task.d)}</strong>${stPill(u.st)}<small>${esc(u.task.ph)} · ${esc(u.user)} · ${dfmt(u.date)}${u.st === 'doing' ? ` · <bdi>${u.pr}%</bdi>` : ''}${u.note ? ' · ' + esc(u.note) : ''}</small></div>`).join('')}</div>` : '<p class="empty">لا توجد تحديثات مسجلة لهذا المشروع.</p>'}</section>`;
+  }
+}
+
+async function viewProjectEdit(id) {
+  if (!can('projects.edit')) return denied();
+  const ps = await projects(), cur = id === 'new' ? null : ps.find(p => p.id === id);
+  if (id !== 'new' && !cur) return denied();
+  const nextCode = 'PRJ-' + String(Math.max(0, ...ps.map(p => +(String(p.code).match(/\d+/) || [0])[0])) + 1).padStart(3, '0');
+  const p = cur || { code: nextCode, b: '', n: '', g: '', block: '', m: 8, c: 0, p: 0, mode: 'auto', f: 0, t: '', start: '' };
+  const gs = [...new Set([...Object.keys(GROUPS), ...ps.map(x => x.g)])];
+  const m = shell({ title: cur ? 'تعديل بيانات المشروع' : 'مشروع جديد', back: cur ? `#/project/${esc(id)}` : '#/projects', tab: 'projects', body: `<form class="card form cols" novalidate>
+  <label class="f full">اسم المشروع<input type="text" name="n" value="${esc(p.n)}" required></label>
+  <label class="f">رقم العمارة / القطعة<input type="number" name="b" value="${esc(p.b)}" inputmode="numeric" required></label>
+  <label class="f">رمز المشروع<input type="text" name="code" value="${esc(p.code)}" dir="ltr" required></label>
+  <label class="f">المجموعة<input type="text" name="g" value="${esc(p.g)}" list="gl" required><datalist id="gl">${gs.map(g => `<option value="${esc(g)}">`).join('')}</datalist></label>
+  <label class="f">رقم البلوك<input type="number" name="block" value="${esc(p.block ?? '')}" inputmode="numeric"></label>
+  <label class="f">المدة المستهدفة (شهر)<input type="number" name="m" value="${esc(p.m)}" min="1" max="60" inputmode="numeric" required></label>
+  <label class="f">تاريخ البداية<input type="date" name="start" value="${esc(p.start || '')}"></label>
+  ${can('costs.view') ? `<label class="f full">تكلفة البناء (ريال)<input type="number" name="c" value="${esc(p.c ?? 0)}" min="0" step="any" inputmode="decimal"></label>` : ''}
+  <label class="f">المرحلة الحالية<select name="f">${STAGES.map((s, i) => `<option value="${i}" ${i === p.f ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
+  <label class="f">نسبة الإنجاز %<input type="number" name="p" value="${Math.round(p.p * 1000) / 10}" min="0" max="100" step="0.1" inputmode="decimal"></label>
+  <label class="sw full"><input type="checkbox" name="auto" ${p.mode === 'auto' ? 'checked' : ''}><span>احتساب نسبة الإنجاز تلقائيًا من المهام<small>مجموع (مدة المهمة × نسبتها) ÷ مجموع المدد. عند الإيقاف تُدخل النسبة يدويًا.</small></span></label>
+  <label class="f full">وصف آخر مرحلة وصل إليها العمل<textarea name="t" placeholder="مثال: من الحفر حتى أعمدة الدور الأول">${esc(p.t)}</textarea></label>
+  ${cur ? '' : '<p class="note full">عند الحفظ تُنشأ للمشروع مهام القالب القياسي (182 مهمة) تلقائيًا. ظهوره على الخريطة المجسّمة يحتاج رسم حدود قطعته على المخطط.</p>'}
+  <p class="err hide full" id="err"></p><div class="row full"><button class="btn pri grow">حفظ</button><a class="btn" href="${cur ? `#/project/${esc(id)}` : '#/projects'}">إلغاء</a></div></form>` });
+  const f = $('form', m), sync = () => { f.p.disabled = f.auto.checked; }; sync(); f.auto.onchange = sync;
+  f.onsubmit = e => {
+    e.preventDefault(); const v = Object.fromEntries(new FormData(f)), err = t => { $('#err').textContent = t; $('#err').classList.remove('hide'); };
+    if (!v.n.trim() || !v.b || !v.code.trim() || !v.g.trim()) return err('أكمل الحقول المطلوبة: الاسم، رقم العمارة، الرمز، المجموعة');
+    const pp = Math.max(0, Math.min(100, +f.p.value || 0)) / 100;
+    busy($('button.pri', f), async () => { const r = await store.saveProject({ id: cur?.id, code: v.code.trim(), b: +v.b, n: v.n.trim(), g: v.g.trim(), block: v.block ? +v.block : (GROUPS[v.g.trim()] ?? null), m: +v.m || 8, c: v.c != null ? Math.max(0, +v.c || 0) : null, p: pp, mode: f.auto.checked ? 'auto' : 'manual', f: +v.f, t: v.t.trim(), start: v.start || null }); S.projects = null; toast('تم حفظ بيانات المشروع'); location.hash = `#/project/${r.id}`; });
+  };
+}
+
+// ---------- إدخال التحديث اليومي ----------
+async function viewUpdate(pid) {
+  if (!can('tasks.update')) return denied();
+  const ps = await projects(); pid ||= localStorage.getItem('masab-last-project'); if (!ps.some(p => p.id === pid)) pid = ps[0]?.id;
+  const m = shell({ title: 'إدخال تحديث يومي', back: '#/home', tab: 'home', body: ps.length ? `<label class="f">المشروع<select id="sel">${[...new Set(ps.map(p => p.g))].map(g => `<optgroup label="${esc(g)}">${ps.filter(p => p.g === g).map(p => `<option value="${esc(p.id)}" ${p.id === pid ? 'selected' : ''}>${esc(p.n)}</option>`).join('')}</optgroup>`).join('')}</select></label><div id="uv" style="display:contents"></div>` : '<p class="empty">لا توجد مشاريع مسندة إليك.</p>' });
+  if (!ps.length) return;
+  $('#sel', m).onchange = e => { location.hash = '#/update/' + e.target.value; };
+  localStorage.setItem('masab-last-project', pid);
+  let ts = await store.tasks(pid); const uv = $('#uv', m);
+  const draw = () => {
+    const doing = ts.filter(t => t.st === 'doing'), next = ts.filter(t => t.st === 'todo').slice(0, 6), dn = ts.filter(t => t.st === 'done').length;
+    uv.innerHTML = `<p class="mut sm">المنتهي ${dn} من ${ts.length} مهمة. اضغط على المهمة لتحديث حالتها، ويُضاف التحديث إلى تقارير اليوم تلقائيًا.</p>
+    <details class="ph act" open><summary><span>مهام قيد العمل</span><small>${doing.length}</small></summary>${doing.map(t => tRow(t, true)).join('') || '<p class="empty">لا توجد مهام قيد العمل.</p>'}</details>
+    <details class="ph" open><summary><span>المهام التالية في التسلسل</span><small>${next.length}</small></summary>${next.map(t => tRow(t, true)).join('') || '<p class="empty">اكتملت كل المهام.</p>'}</details>
+    <a class="btn wide" href="#/project/${esc(pid)}/tasks">عرض كل مهام المشروع</a>`;
+  };
+  draw(); uv.onclick = e => { const b = e.target.closest('.tk'); if (b) taskSheet(ts.find(t => t.id === b.dataset.t), n => { ts = ts.map(t => t.id === n.id ? n : t); draw(); }); };
+}
+
+// ---------- التقارير: يومي / أسبوعي / شهري (بأعمدة ملف الإكسل نفسها) ----------
+const RT = { daily: 'التقرير اليومي', weekly: 'التقرير الأسبوعي', monthly: 'التقرير الشهري' };
+async function viewReports(type = 'daily', date, pid = '') {
+  if (!can('reports.view')) return denied();
+  if (!RT[type]) type = 'daily'; date = /^\d{4}-\d\d-\d\d$/.test(date || '') ? date : today();
+  const [from, to] = type === 'daily' ? [date, date] : type === 'weekly' ? weekOf(date) : monthOf(date);
+  const ps = await projects(), raw = await store.updates({ from, to, pid: pid || undefined });
+  // آخر تحديث لكل مهمة داخل الفترة، والمهام «قيد العمل» و«منتهي» فقط كما في الإكسل
+  const seen = new Set(), rows = raw.filter(u => !seen.has(u.tid) && seen.add(u.tid)).filter(u => u.st !== 'todo').sort((a, b) => (a.project.b - b.project.b) || (a.task.seq - b.task.seq));
+  const groups = [...new Set(rows.map(r => r.pid))].map(id => rows.filter(r => r.pid === id));
+  const W = type !== 'daily', M = type === 'monthly';
+  const period = type === 'daily' ? dfmt(from, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : type === 'weekly' ? `من ${dfmt(from)} إلى ${dfmt(to)}` : `شهر ${dfmt(from, { month: 'long', year: 'numeric' })}`;
+  const title = `${RT[type]} لتطورات العمل في المشاريع`, step = type === 'daily' ? 1 : type === 'weekly' ? 7 : 0;
+  const shift = n => step ? addDays(date, n * step) : (() => { const [y, mo] = date.split('-').map(Number), d = new Date(y, mo - 1 + n, 1, 12); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`; })();
+  const link = (t, d, p = pid) => `#/reports/${t}/${d}${p ? '/' + p : ''}`;
+  const cols = ['م', 'اسم المشروع', 'رقم المبنى', ...(M ? ['تاريخ التقرير'] : []), 'بند الأعمال', 'وصف المهمة / الإجراءات', ...(W ? ['نسبة الإنجاز'] : []), 'الجهة المسئولة', 'الحالة', 'ملاحظات'];
+  let i = 0; const cells = u => [++i, u.project.n, u.project.b, ...(M ? [u.date] : []), u.task.ph, u.task.d, ...(W ? [u.pr + '%'] : []), u.task.resp, STATUS[u.st], u.note || ''];
+  const data = groups.map(g => g.map(cells));
+  const m = shell({ title: 'التقارير', tab: 'reports', body: `
+  <div class="rhead"><div><h1>${title}</h1><p>${period} · عدد السجلات: ${rows.length} · تاريخ الطباعة: ${dfmt(today())}</p></div><img src="img/logo.png" alt="مساب"></div>
+  <div class="chips noprint">${Object.entries(RT).map(([k, v]) => `<a class="chip" href="${link(k, date)}" ${k === type ? 'aria-current="page"' : ''}>${v.replace('التقرير ', '')}</a>`).join('')}</div>
+  <div class="card form noprint"><div class="row"><a class="btn sm" href="${link(type, shift(-1))}">السابق</a><strong class="grow" style="text-align:center">${period}</strong><a class="btn sm" href="${link(type, shift(1))}">التالي</a></div>
+  <div class="form two"><label class="f">${type === 'monthly' ? 'الشهر' : type === 'weekly' ? 'أي يوم من الأسبوع' : 'التاريخ'}<input type="${type === 'monthly' ? 'month' : 'date'}" id="d" value="${type === 'monthly' ? date.slice(0, 7) : date}"></label>
+  <label class="f">المشروع<select id="p"><option value="">كل المشاريع</option>${ps.map(p => `<option value="${esc(p.id)}" ${p.id === pid ? 'selected' : ''}>${esc(p.n)}</option>`).join('')}</select></label></div></div>
+  <div class="kpis"><div class="kpi"><b>${rows.length}</b><span>عدد السجلات</span></div><div class="kpi"><b>${groups.length}</b><span>مشروعًا فيه حركة</span></div><div class="kpi alt"><b>${rows.filter(r => r.st === 'done').length}</b><span>مهمة منتهية</span></div><div class="kpi alt"><b>${rows.filter(r => r.st === 'doing').length}</b><span>مهمة قيد العمل</span></div></div>
+  ${can('reports.export') ? `<div class="row noprint"><button class="btn pri" id="pr" ${rows.length ? '' : 'disabled'}>${ic('print')}طباعة / حفظ PDF</button><button class="btn" id="csv" ${rows.length ? '' : 'disabled'}>${ic('down')}تصدير إلى Excel</button></div>` : ''}
+  ${rows.length ? `<div class="tw"><table class="stack"><thead><tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${groups.map((g, gi) => `<tr class="gr"><td colspan="${cols.length}">${esc(g[0].project.n)} · ${g.length} ${g.length > 10 ? 'سجلًا' : 'سجلات'}</td></tr>` + data[gi].map(r => `<tr>${r.map((c, ci) => `<td data-l="${cols[ci]}">${cols[ci] === 'تاريخ التقرير' ? dfmt(c, { day: 'numeric', month: 'short' }) : cols[ci] === 'الحالة' ? stPill(g[data[gi].indexOf(r)].st) : esc(c)}</td>`).join('')}</tr>`).join('')).join('')}</tbody></table></div>` : `<p class="empty card">لا توجد تحديثات مسجلة في هذه الفترة. يظهر هنا تلقائيًا كل ما يُدخل من «إدخال تحديث يومي».</p>`}` });
+  $('#d', m).onchange = e => { if (e.target.value) location.hash = link(type, type === 'monthly' ? e.target.value + '-01' : e.target.value); };
+  $('#p', m).onchange = e => { location.hash = link(type, date, e.target.value); };
+  if ($('#pr', m)) { $('#pr', m).onclick = () => print();
+    $('#csv', m).onclick = () => { const q = v => `"${String(v).replace(/"/g, '""')}"`, csv = '\ufeff' + [[title], [period], cols, ...data.flat()].map(r => r.map(q).join(',')).join('\r\n'), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = `masab-${type}-report-${from}.csv`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }; }
+}
+
+// ---------- الخريطة المجسّمة: ملف العرض نفسه، يتغذّى تلقائيًا من البيانات الحية ----------
+// صفحات العرض: كلها أقسام من map.html تُفتح واحدة واحدة داخل إطار، وكل قسم له صلاحيته ورابطه في القائمة
+const viewTab = id => id === 'map' ? 'map' : 'view-' + id;
+function viewChrome(id) {
+  const v = VIEWS.find(x => x[0] === id), tab = viewTab(id);
+  $('.top h1').textContent = v[1]; document.title = v[1] + ' | ' + CONFIG.APP_NAME;
+  document.querySelectorAll('.tabs a').forEach(a => a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+}
+async function viewPage(id = 'overview', b) {
+  const v = VIEWS.find(x => x[0] === id);
+  if (!v || !canView(id)) return denied();
+  const hash = id === 'map' && b ? 'map/' + encodeURIComponent(b) : id, old = $('.mapwrap iframe');
+  // الانتقال بين صفحات العرض لا يعيد تحميل المشهد المجسّم: يكفي تغيير القسم داخل الإطار نفسه
+  if (old) { try { old.contentWindow.location.hash = hash; viewChrome(id); return; } catch { } }
+  const rows = (await projects(true)).filter(p => p.poly && p.c > 0).map(p => ({ id: p.code, b: p.b, n: p.n, g: p.g, m: p.m, c: p.c, p: p.p, t: p.t || '', f: p.f, s: STAGE_TO_MAP[p.f], r: p.r || '', poly: p.poly }));
+  localStorage.setItem('masab-map-data', JSON.stringify({ at: new Date().toISOString(), rows }));
+  const allow = VIEWS.filter(x => canView(x[0])).map(x => x[0]).join(',');
+  shell({ title: v[1], tab: viewTab(id), cls: 'map', body: `<div class="mapwrap"><iframe src="map.html?t=${Date.now()}&allow=${allow}#${hash}" title="لوحات العرض" allow="fullscreen"></iframe></div>` });
+  $('.top h1').insertAdjacentHTML('afterend', `<button class="ib" id="fsb" aria-label="ملء الشاشة" title="ملء الشاشة">${ic('full')}</button>`);
+  $('#fsb').onclick = () => { const f = $('.mapwrap iframe'), x = document.fullscreenElement ? document.exitFullscreen() : f?.requestFullscreen?.(); x?.catch?.(() => { }); };
+}
+const viewMap = b => viewPage('map', b);
+// الإطار يبلّغ حين ينتقل داخليًا إلى قسم آخر (مثل «على الخريطة» من لوحة المشاريع)، فيتبعه العنوان والقائمة
+addEventListener('message', e => {
+  if (e.origin !== location.origin || e.data?.masab !== 'page' || e.source !== $('.mapwrap iframe')?.contentWindow) return;
+  const id = e.data.id; if (!canView(id)) return;
+  const h = viewHref(id); if (!location.hash.startsWith(h)) history.replaceState(null, '', h);
+  viewChrome(id);
+});
+
+// ---------- المستخدمون والصلاحيات ----------
+async function viewUsers() {
+  if (!can('users.manage')) return denied();
+  const us = await store.users();
+  const m = shell({ title: 'المستخدمون', back: '#/more', tab: 'more', body: `<p class="note">ينشئ كل مستخدم حسابه من صفحة الدخول، ثم تفعّله هنا وتحدد دوره والمشاريع المسندة إليه.</p>
+  <input type="search" id="q" placeholder="ابحث بالاسم أو البريد أو الجهة" value="${esc(S.uflt.q)}" aria-label="بحث"><div class="chips" id="ks"></div><div class="card" id="ul" style="padding-block:4px"></div>` });
+  const draw = () => {
+    const q = S.uflt.q.trim().toLowerCase(), k = S.uflt.k, f = us.filter(u => (k === 'all' || (k === 'pending' ? !u.active : u.role === k)) && (!q || `${u.name} ${u.email} ${u.company}`.toLowerCase().includes(q)));
+    $('#ks').innerHTML = [['all', 'الكل', us.length], ['pending', 'بانتظار التفعيل', us.filter(u => !u.active).length], ...Object.entries(ROLES).map(([r, l]) => [r, l, us.filter(u => u.role === r).length])].map(([key, l, n]) => `<button class="chip" data-k="${key}" aria-pressed="${k === key}">${l} <b>${n}</b></button>`).join('');
+    $('#ul').innerHTML = (f.slice(0, S.uflt.n).map(u => `<a class="frow" href="#/user/${esc(u.id)}" style="text-decoration:none;color:inherit"><strong>${esc(u.name || u.email)}</strong><span class="acts"><span class="pill ${u.active ? 'done' : 'off'}">${u.active ? ROLES[u.role] : 'غير مفعّل'}</span></span><small><bdi>${esc(u.email)}</bdi>${u.company ? ' · ' + esc(u.company) : ''}</small></a>`).join('') || '<p class="empty">لا يوجد مستخدم مطابق.</p>') + (f.length > S.uflt.n ? `<button class="btn wide" id="mo" style="margin:10px 0">عرض المزيد (${f.length - S.uflt.n})</button>` : '');
+  };
+  draw(); $('#q').oninput = e => { S.uflt.q = e.target.value; S.uflt.n = 100; draw(); };
+  m.onclick = e => { const c = e.target.closest('[data-k]'); if (c) { S.uflt.k = c.dataset.k; S.uflt.n = 100; draw(); } if (e.target.id === 'mo') { S.uflt.n += 100; draw(); } };
+}
+async function viewUser(id) {
+  if (!can('users.manage')) return denied();
+  const u = (await store.users()).find(x => x.id === id); if (!u) return denied();
+  const ps = await projects(), mem = new Set(await store.members(id)), perms = await store.perms(), self = id === S.user.id;
+  const m = shell({ title: u.name || u.email, back: '#/users', tab: 'more', body: `<form class="form" novalidate><section class="card form cols">
+  <label class="f full">الاسم الكامل<input type="text" name="name" value="${esc(u.name)}" required></label>
+  <label class="f">البريد الإلكتروني<input type="email" value="${esc(u.email)}" dir="ltr" disabled></label><label class="f">الجوال<input type="tel" name="phone" value="${esc(u.phone)}" dir="ltr"></label>
+  <label class="f">الجهة / الشركة<input type="text" name="company" value="${esc(u.company)}"></label>
+  <label class="f">الدور<select name="role" ${self ? 'disabled' : ''}>${Object.entries(ROLES).map(([k, v]) => `<option value="${k}" ${k === u.role ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+  <label class="sw full"><input type="checkbox" name="active" ${u.active ? 'checked' : ''} ${self ? 'disabled' : ''}><span>الحساب مفعّل<small>${self ? 'لا يمكنك تعطيل حسابك أو تغيير دورك بنفسك.' : 'المستخدم غير المفعّل لا يرى أي بيانات.'}</small></span></label></section>
+  <section class="card" id="asg"><h2>المشاريع المسندة</h2><p class="note" id="allp">هذا الدور يرى كل المشاريع، فلا حاجة للإسناد.</p><div id="pg">${[...new Set(ps.map(p => p.g))].map(g => `<div class="grp"><label class="gh"><input type="checkbox" data-g="${esc(g)}">${esc(g)}</label>${ps.filter(p => p.g === g).map(p => `<label><input type="checkbox" name="pid" value="${esc(p.id)}" data-pg="${esc(g)}" ${mem.has(p.id) ? 'checked' : ''}>${esc(p.n)}</label>`).join('')}</div>`).join('')}</div></section>
+  <div class="row"><button class="btn pri grow">حفظ</button><a class="btn" href="#/users">إلغاء</a></div></form>` });
+  const f = $('form', m), sync = () => { const all = f.role.value === 'admin' || !!perms[f.role.value]?.['projects.view_all']; $('#allp').classList.toggle('hide', !all); $('#pg').classList.toggle('hide', all); $$('[data-g]', f).forEach(g => { const a = $$(`[name=pid]`, f).filter(x => x.dataset.pg === g.dataset.g); g.checked = a.every(x => x.checked); g.indeterminate = !g.checked && a.some(x => x.checked); }); };
+  sync(); f.onchange = e => { if (e.target.dataset.g) $$('[name=pid]', f).filter(x => x.dataset.pg === e.target.dataset.g).forEach(x => x.checked = e.target.checked); sync(); };
+  f.onsubmit = e => { e.preventDefault(); if (!f.name.value.trim()) return toast('اكتب الاسم', true); busy($('button.pri', f), async () => { await store.saveUser({ id, name: f.name.value.trim(), phone: f.phone.value.trim(), company: f.company.value.trim(), role: self ? u.role : f.role.value, active: self ? u.active : f.active.checked }); await store.setMembers(id, $$('[name=pid]:checked', f).map(x => x.value)); if (self) await session(); toast('تم حفظ بيانات المستخدم'); location.hash = '#/users'; }); };
+}
+async function viewPerms() {
+  if (!can('users.manage')) return denied();
+  const perms = await store.perms(), roles = Object.keys(ROLES).filter(r => r !== 'admin');
+  const m = shell({ title: 'صلاحيات الأدوار', back: '#/more', tab: 'more', body: `<p class="note">حدّد ما يستطيعه كل دور. مدير النظام يملك كل الصلاحيات دائمًا. التغيير يُحفظ فورًا ويُطبَّق على كل مستخدمي الدور.</p>
+  <div class="tw"><table class="matrix"><thead><tr><th>الصلاحية</th>${roles.map(r => `<th>${ROLES[r]}</th>`).join('')}</tr></thead><tbody>${PERMS.filter(p => p[0] !== 'users.manage').map(([k, l, h]) => `<tr><td>${l}${h ? `<small>${h}</small>` : ''}</td>${roles.map(r => `<td><input type="checkbox" data-r="${r}" data-p="${k}" ${perms[r]?.[k] ? 'checked' : ''} aria-label="${l}: ${ROLES[r]}"></td>`).join('')}</tr>`).join('')}</tbody></table></div>` });
+  m.onchange = e => { const { r, p } = e.target.dataset; if (r) store.setPerm(r, p, e.target.checked).then(() => toast('تم حفظ الصلاحية'), x => { e.target.checked = !e.target.checked; oops(x); }); };
+}
+
+// ---------- المزيد ----------
+// زر التثبيت: المتصفح يرسل هذا الحدث حين يكون التطبيق قابلًا للتثبيت (أندرويد وكروم/إيدج على الكمبيوتر)
+let installEvt = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
+addEventListener('appinstalled', () => { installEvt = null; });
+async function viewMore() {
+  const u = S.user;
+  const m = shell({ title: 'المزيد', tab: 'more', body: `<section class="card"><div class="row"><div class="grow"><h2>${esc(u.name || u.email)}</h2><p class="mut sm"><bdi>${esc(u.email)}</bdi>${u.company ? ' · ' + esc(u.company) : ''}</p></div><span class="pill plain">${ROLES[u.role]}</span></div></section>
+  ${VIEWS.some(v => canView(v[0])) ? `<section class="card menu"><h2>لوحات العرض</h2>${VIEWS.filter(v => canView(v[0])).map(v => `<a href="${viewHref(v[0])}">${ic(v[3])}${v[1]}</a>`).join('')}</section>` : ''}
+  <section class="card menu">${can('tasks.update') ? `<a href="#/update">${ic('edit')}إدخال تحديث يومي</a>` : ''}${can('projects.edit') ? `<a href="#/project-edit/new">${ic('plus')}إدخال مشروع جديد</a>` : ''}${can('users.manage') ? `<a href="#/users">${ic('users')}المستخدمون</a><a href="#/perms">${ic('lock')}صلاحيات الأدوار</a>` : ''}
+  ${installEvt ? `<button id="ins">${ic('plus')}تثبيت التطبيق على هذا الجهاز</button>` : ''}<button id="me">${ic('user')}تعديل بياناتي</button>${LIVE ? '' : `<button id="rs">${ic('reset')}إعادة ضبط البيانات التجريبية</button>`}<button id="so" class="dang">${ic('out')}تسجيل الخروج</button></section>
+  <p class="mut sm" style="text-align:center">لتثبيت التطبيق على الجوال: افتح قائمة المتصفح واختر «إضافة إلى الشاشة الرئيسية».</p>` });
+  $('#so', m).onclick = signOut;
+  if ($('#ins', m)) $('#ins', m).onclick = async () => { const e = installEvt; if (!e) return; e.prompt(); await e.userChoice.catch(() => { }); installEvt = null; viewMore(); };
+  if ($('#rs', m)) $('#rs', m).onclick = () => { const d = sheet('<h2>إعادة ضبط البيانات التجريبية؟</h2><p>ستُحذف كل التحديثات والملفات والمستخدمين المضافين على هذا الجهاز وتعود بيانات البداية.</p><div class="row"><button class="btn dang grow" id="yes">نعم، أعد الضبط</button><button class="btn grow" data-close>إلغاء</button></div>'); $('#yes', d).onclick = async () => { await store.resetDemo(); location.hash = ''; location.reload(); }; };
+  $('#me', m).onclick = () => { const d = sheet(`<h2>تعديل بياناتي</h2><label class="f">الاسم الكامل<input type="text" id="n" value="${esc(u.name)}"></label><label class="f">الجوال<input type="tel" id="ph" value="${esc(u.phone)}" dir="ltr"></label><label class="f">الجهة / الشركة<input type="text" id="co" value="${esc(u.company)}"></label><button class="btn pri wide" id="sv">حفظ</button>`); $('#sv', d).onclick = e => busy(e.target, async () => { if (!$('#n', d).value.trim()) throw new AppError('اكتب الاسم'); await store.saveUser({ ...u, name: $('#n', d).value.trim(), phone: $('#ph', d).value.trim(), company: $('#co', d).value.trim() }); await session(); d.close(); toast('تم الحفظ'); viewMore(); }); };
+}
+const denied = () => shell({ title: 'غير متاح', back: '#/home', tab: '', body: '<p class="empty card">لا تملك صلاحية فتح هذه الصفحة.</p>' });
+
+// ---------- التوجيه ----------
+const R = { home: viewHome, projects: viewProjects, project: viewProject, 'project-edit': viewProjectEdit, update: viewUpdate, reports: viewReports, map: viewMap, view: id => viewPage(id), users: viewUsers, user: viewUser, perms: viewPerms, more: viewMore };
+let seq = 0;
+async function route() {
+  if (!S.user) return viewLogin(); if (!S.user.active) return viewPending();
+  const [name, ...args] = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent), my = ++seq;
+  if ($('#sheet').open) $('#sheet').close();
+  try { await (R[name] || viewHome)(...args); }
+  catch (e) { if (my !== seq) return; oops(e); if (!$('.shell')) shell({ title: 'خطأ', tab: '', body: '<p class="empty card">تعذّر تحميل الصفحة. تحقق من الاتصال ثم أعد المحاولة.</p>' }); }
+}
+addEventListener('hashchange', route);
+store.onRecovery?.(() => { const d = sheet('<h2>كلمة مرور جديدة</h2><label class="f">كلمة المرور الجديدة<input type="password" id="np" dir="ltr" minlength="8" autocomplete="new-password"></label><button class="btn pri wide" id="sv">حفظ</button>'); $('#sv', d).onclick = e => busy(e.target, async () => { if ($('#np', d).value.length < 8) throw new AppError('كلمة المرور 8 أحرف على الأقل'); await store.setPassword($('#np', d).value); d.close(); toast('تم تغيير كلمة المرور'); }); });
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  // حين تصل نسخة جديدة من التطبيق تُحمَّل الصفحة مرة واحدة تلقائيًا، ويُفحص التحديث عند كل عودة إلى التطبيق
+  const had = !!navigator.serviceWorker.controller; let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !reloaded && !$('#sheet').open) { reloaded = true; location.reload(); } });
+  navigator.serviceWorker.register('sw.js').then(r => addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') r.update().catch(() => { }); })).catch(() => { });
+}
+try { await store.init(); await enter(); } catch (e) { console.error(e); $('#app').innerHTML = `<p class="boot">تعذّر تشغيل التطبيق: ${esc(e.message || e)}</p>`; }
