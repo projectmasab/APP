@@ -199,3 +199,4 @@ body.map .shell{height:100dvh;min-height:0}body.map main{max-width:none;min-heig
 @media print{.tabs::after{display:none}}
 @media(min-width:1000px){#sf.form.cols{grid-template-columns:repeat(4,1fr)}}
 @media(min-width:700px){.ft td[data-l="المبنى"]{white-space:nowrap}}
+@media(min-width:700px){.ft td[data-l="آخر التطورات"]{width:55%}}
