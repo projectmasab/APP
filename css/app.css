@@ -194,3 +194,4 @@ body.map .shell{height:100dvh;min-height:0}body.map main{max-width:none;min-heig
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(min-width:900px){.tabs .sub svg.ic{width:17px;height:17px}}
 @media(min-width:900px){.tabs a.mob{display:none}}
+.ft tr.pn td{background:var(--blue);color:#fff;font-size:13px}.ft tr.pn a:hover{color:#fff}.ft tr.nou td{background:none;font-weight:400;color:var(--mut);font-size:12.5px;font-family:inherit}
