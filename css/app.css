@@ -27,7 +27,7 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
 .top .ib:hover{background:#6a4488}
 .top img{height:30px;background:#fff;border-radius:var(--r);padding:2px 6px}
 .demo{background:#fdf1e3;color:#6b3a0c;font-size:12px;padding:4px 14px;text-align:center;border-bottom:1px solid var(--frame)}
-main{flex:1;width:100%;max-width:1180px;margin:0 auto;padding:14px 14px calc(var(--nav) + 24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
+main{flex:1;width:100%;max-width:none;margin:0;padding:14px 14px calc(var(--nav) + 24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
 .tabs{position:fixed;inset:auto 0 0;z-index:6;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:#fffffff2;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--frame);padding-bottom:env(safe-area-inset-bottom)}
 .tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:var(--nav);color:var(--mut);text-decoration:none;font-size:11px;font-weight:500}
 .tabs a[aria-current]{color:var(--blue);font-weight:600}.tabs a[aria-current] svg{stroke-width:2.2}
