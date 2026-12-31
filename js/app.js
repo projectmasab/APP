@@ -135,6 +135,7 @@ async function viewLogin(mode = 'in', msg = '') {
   };
 }
 function viewPending() {
+  store.mail?.('pending');   // إشعار مدير النظام بالبريد مرة واحدة (الخادم يمنع التكرار)
   document.body.className = '';
   $('#app').innerHTML = `<div class="login"><div class="box"><img class="logo" src="img/logo.png" alt="مساب"><h1>حسابك بانتظار التفعيل</h1>
   <p class="note">تم تسجيل حسابك (${esc(S.user.email)}). سيفعّله مدير النظام ويحدد دورك والمشاريع المسندة إليك، ثم تستطيع الدخول.</p>
@@ -499,7 +500,8 @@ async function viewUser(id) {
   if ($('#delu', m)) $('#delu', m).onclick = () => { const d = sheet(`<h2>حذف المستخدم؟</h2><p>سيُحذف حساب «${esc(u.name || u.email)}» نهائيًا ولن يستطيع الدخول. تحديثاته السابقة تبقى في السجل باسمه. لا يمكن التراجع.</p><div class="row"><button class="btn dang grow" id="yes">نعم، احذف</button><button class="btn grow" data-close>إلغاء</button></div>`); $('#yes', d).onclick = e => busy(e.target, async () => { await store.deleteUser(id); d.close(); toast('تم حذف المستخدم'); location.hash = '#/users'; }); };
   if ($('#pwu', m)) $('#pwu', m).onclick = () => {
     const who = esc(u.name || u.email);
-    const d = sheet(`<h2>رابط تغيير كلمة المرور</h2><p class="mut sm">يُنشأ رابط آمن خاص بالمستخدم «${who}» يفتح له صفحة يختار فيها كلمة مروره بنفسه. الرابط يعمل مرة واحدة ولمدة محدودة، وكلمة المرور الحالية تبقى كما هي حتى يستخدمه.</p><button class="btn pri wide" id="mk">${ic('lock')}إنشاء الرابط</button>`);
+    const d = sheet(`<h2>رابط تغيير كلمة المرور</h2><p class="mut sm">يُنشأ رابط آمن خاص بالمستخدم «${who}» يفتح له صفحة يختار فيها كلمة مروره بنفسه. الرابط يعمل مرة واحدة ولمدة محدودة، وكلمة المرور الحالية تبقى كما هي حتى يستخدمه.</p><button class="btn pri wide" id="ml">إرسال الرابط إلى بريده الإلكتروني</button><button class="btn wide" id="mk">${ic('lock')}إنشاء رابط لإرساله عبر واتساب</button>`);
+    $('#ml', d).onclick = e => busy(e.target, async () => { await store.resetLink(id, true); d.close(); toast('أُرسل الرابط إلى بريد المستخدم'); });
     $('#mk', d).onclick = e => busy(e.target, async () => {
       const link = await store.resetLink(id), txt = `مرحبًا ${u.name || ''}،\nهذا رابط تعيين كلمة مرور جديدة لحسابك في «إدارة مشاريع مساب». يعمل مرة واحدة ولمدة محدودة:\n${link}`;
       let ph = (u.phone || '').replace(/\D/g, '').replace(/^00/, ''); if (/^05\d{8}$/.test(ph)) ph = '966' + ph.slice(1); if (ph.length < 11) ph = '';
@@ -512,7 +514,7 @@ async function viewUser(id) {
   };
   const f = $('form', m), sync = () => { const all = f.role.value === 'admin' || !!perms[f.role.value]?.['projects.view_all']; $('#allp').classList.toggle('hide', !all); $('#pg').classList.toggle('hide', all); $$('[data-g]', f).forEach(g => { const a = $$(`[name=${g.dataset.k || 'pid'}]`, f).filter(x => x.dataset.pg === g.dataset.g); g.checked = a.every(x => x.checked); g.indeterminate = !g.checked && a.some(x => x.checked); }); };
   sync(); f.onchange = e => { if (e.target.dataset.g) $$(`[name=${e.target.dataset.k || 'pid'}]`, f).filter(x => x.dataset.pg === e.target.dataset.g).forEach(x => x.checked = e.target.checked); sync(); };
-  f.onsubmit = e => { e.preventDefault(); if (!f.name.value.trim()) return toast('اكتب الاسم', true); busy($('button.pri', f), async () => { await store.saveUser({ id, name: f.name.value.trim(), phone: f.phone.value.trim(), company: f.company.value.trim(), role: self ? u.role : f.role.value, active: self ? u.active : f.active.checked }); await store.setMembers(id, $$('[name=pid]:checked', f).map(x => x.value), $$('[name=upd]:checked', f).map(x => x.value)); if (self) await session(); toast('تم حفظ بيانات المستخدم'); location.hash = '#/users'; }); };
+  f.onsubmit = e => { e.preventDefault(); if (!f.name.value.trim()) return toast('اكتب الاسم', true); busy($('button.pri', f), async () => { await store.saveUser({ id, name: f.name.value.trim(), phone: f.phone.value.trim(), company: f.company.value.trim(), role: self ? u.role : f.role.value, active: self ? u.active : f.active.checked }); await store.setMembers(id, $$('[name=pid]:checked', f).map(x => x.value), $$('[name=upd]:checked', f).map(x => x.value)); if (!self && !u.active && f.active.checked) store.mail?.('activated', id); if (self) await session(); toast('تم حفظ بيانات المستخدم'); location.hash = '#/users'; }); };
 }
 async function viewPerms() {
   if (!can('users.manage')) return denied();
@@ -552,7 +554,7 @@ async function route() {
   catch (e) { if (my !== seq) return; oops(e); if (!$('.shell')) shell({ title: 'خطأ', tab: '', body: '<p class="empty card">تعذّر تحميل الصفحة. تحقق من الاتصال ثم أعد المحاولة.</p>' }); }
 }
 addEventListener('hashchange', () => /^#rt=/.test(location.hash) ? location.reload() : route());
-function newPass() { const d = sheet('<h2>كلمة مرور جديدة</h2><p class="mut sm">اختر كلمة مرور لحسابك، 8 أحرف على الأقل.</p><label class="f">كلمة المرور الجديدة<input type="password" id="np" dir="ltr" minlength="8" maxlength="72" autocomplete="new-password"></label><label class="f">تأكيد كلمة المرور<input type="password" id="np2" dir="ltr" autocomplete="new-password"></label><button class="btn pri wide" id="sv">حفظ</button>'); $('#sv', d).onclick = e => busy(e.target, async () => { const a = $('#np', d).value; if (a.length < 8) throw new AppError('كلمة المرور 8 أحرف على الأقل'); if (a !== $('#np2', d).value) throw new AppError('الكلمتان غير متطابقتين'); await store.setPassword(a); d.close(); toast('تم تغيير كلمة المرور'); }); }
+function newPass() { const d = sheet('<h2>كلمة مرور جديدة</h2><p class="mut sm">اختر كلمة مرور لحسابك، 8 أحرف على الأقل.</p><label class="f">كلمة المرور الجديدة<input type="password" id="np" dir="ltr" minlength="8" maxlength="72" autocomplete="new-password"></label><label class="f">تأكيد كلمة المرور<input type="password" id="np2" dir="ltr" autocomplete="new-password"></label><button class="btn pri wide" id="sv">حفظ</button>'); $('#sv', d).onclick = e => busy(e.target, async () => { const a = $('#np', d).value; if (a.length < 8) throw new AppError('كلمة المرور 8 أحرف على الأقل'); if (a !== $('#np2', d).value) throw new AppError('الكلمتان غير متطابقتين'); await store.setPassword(a); store.mail?.('password'); d.close(); toast('تم تغيير كلمة المرور'); }); }
 store.onRecovery?.(newPass);
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   // حين تصل نسخة جديدة من التطبيق تُحمَّل الصفحة مرة واحدة تلقائيًا، ويُفحص التحديث عند كل عودة إلى التطبيق

@@ -3,6 +3,7 @@
 //
 // الأسرار المطلوبة (Edge Functions > Secrets):
 //   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN, DRIVE_ROOT_ID
+//   للبريد (Brevo): BREVO_API_KEY, MAIL_FROM  — واختياريًا APP_URL
 //
 // الشجرة: المجلد الرئيسي / المشروع / العمارة / المرحلة الرئيسية / المهمة / الملفات
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -221,7 +222,65 @@ async function ping(req: Request) {
 }
 
 // تغيير كلمة مرور مستخدم من لوحة التحكم: لمدير النظام فقط، ولا يغيّر كلمة مرور مدير نظام آخر
-async function resetLink(req: Request, body: { user_id?: unknown }) {
+// ---------- البريد (Brevo) ----------
+const appUrl = () => env("APP_URL") || "https://projectmasab.github.io/APP/";
+const h = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] as string));
+// قالب واحد لكل الرسائل: النصوص تُمرَّر مهرَّبة مسبقًا
+function mailHtml(title: string, text: string, btn = "", url = "", note = "") {
+  return `<!doctype html><html lang="ar" dir="rtl"><body style="margin:0;padding:0;background:#f6f5f9;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f5f9;padding:24px 12px;" dir="rtl"><tr><td align="center"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border:1px solid #e4dceb;border-radius:14px;font-family:Tahoma,Arial,sans-serif;color:#2b1a3a;" dir="rtl"><tr><td style="background:#50306a;border-radius:14px 14px 0 0;padding:18px 24px;color:#ffffff;font-size:17px;font-weight:bold;text-align:right;">إدارة مشاريع مساب</td></tr><tr><td style="padding:26px 24px 12px;text-align:right;"><h1 style="margin:0 0 12px;font-size:20px;color:#3a2050;">${title}</h1><p style="margin:0 0 22px;font-size:15px;line-height:1.9;">${text}</p>${btn ? `<p style="margin:0 0 22px;text-align:center;"><a href="${h(url)}" style="display:inline-block;background:#50306a;color:#ffffff;text-decoration:none;font-size:16px;font-weight:bold;padding:13px 34px;border-radius:10px;">${btn}</a></p>` : ""}${note ? `<p style="margin:0 0 14px;font-size:13px;line-height:1.8;color:#6b5a7a;">${note}</p>` : ""}</td></tr><tr><td style="border-top:1px solid #e4dceb;padding:14px 24px;font-size:12px;color:#6b5a7a;text-align:right;">رسالة آلية من نظام إدارة مشاريع مساب، لا تردّ عليها.</td></tr></table></td></tr></table></body></html>`;
+}
+const mailReady = () => !!env("BREVO_API_KEY") && !!env("MAIL_FROM");
+async function sendMail(to: string[], subject: string, html: string): Promise<boolean> {
+  to = [...new Set(to.filter(Boolean))];
+  if (!mailReady() || !to.length) return false;
+  const r = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST", headers: { "api-key": env("BREVO_API_KEY"), "Content-Type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ sender: { name: "إدارة مشاريع مساب", email: env("MAIL_FROM") }, to: to.map((email) => ({ email })), subject, htmlContent: html }),
+  });
+  if (!r.ok) { console.error("brevo", r.status, await r.text().catch(() => "")); return false; }
+  return true;
+}
+// علامة زمنية في بيانات الحساب (لا يكتبها إلا الخادم) تمنع تكرار الرسالة نفسها
+type AuthUser = { id: string; email?: string; app_metadata?: Record<string, unknown> };
+const sentAgo = (u: AuthUser, key: string) => { const t = Date.parse(String(u.app_metadata?.[key] ?? "")); return isNaN(t) ? Infinity : Date.now() - t; };
+const markSent = (u: AuthUser, key: string) => db.auth.admin.updateUserById(u.id, { app_metadata: { ...(u.app_metadata || {}), [key]: new Date().toISOString() } });
+
+// الرسائل الإشعارية: pending (حساب جديد ينتظر التفعيل ← مديرو النظام)، activated (تم التفعيل ← المستخدم)، password (تم تغيير كلمة المرور ← صاحب الحساب)
+async function mail(req: Request, body: { kind?: unknown; user_id?: unknown }) {
+  const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  const { data: u } = await db.auth.getUser(jwt);
+  if (!u?.user) throw new Msg("انتهت الجلسة. سجّل الدخول من جديد");
+  if (!mailReady()) return { sent: false };
+  const self = u.user as AuthUser;
+  const me = one(await db.from("profiles").select("full_name,email,phone,company,role,active").eq("id", self.id).maybeSingle()) as { full_name: string; email: string; phone: string; company: string; role: string; active: boolean } | null;
+  if (body.kind === "pending") {
+    if (!me || me.active || sentAgo(self, "mail_pending") < Infinity) return { sent: false };
+    const admins = one(await db.from("profiles").select("email").eq("role", "admin").eq("active", true)) as { email: string }[];
+    const sent = await sendMail(admins.map((a) => a.email), "حساب جديد ينتظر التفعيل", mailHtml("حساب جديد ينتظر التفعيل", `سجّل مستخدم جديد في التطبيق وينتظر مراجعتك:<br><b>الاسم:</b> ${h(me.full_name || "—")}<br><b>البريد:</b> <span dir="ltr">${h(me.email || self.email)}</span>${me.phone ? `<br><b>الجوال:</b> <span dir="ltr">${h(me.phone)}</span>` : ""}${me.company ? `<br><b>الجهة:</b> ${h(me.company)}` : ""}`, "فتح صفحة المستخدم", appUrl() + "#/user/" + self.id, "حدّد دوره ومشاريعه ثم فعّل حسابه من صفحة المستخدم."));
+    if (sent) await markSent(self, "mail_pending");
+    return { sent };
+  }
+  if (body.kind === "activated") {
+    const id = body.user_id;
+    if (!me?.active || me.role !== "admin" || typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) return { sent: false };
+    const t = one(await db.from("profiles").select("full_name,active").eq("id", id).maybeSingle()) as { full_name: string; active: boolean } | null;
+    const { data: tu } = await db.auth.admin.getUserById(id);
+    const target = tu?.user as AuthUser | undefined;
+    if (!t?.active || !target?.email || sentAgo(target, "mail_activated") < 10 * 60e3) return { sent: false };
+    const sent = await sendMail([target.email], "تم تفعيل حسابك", mailHtml("تم تفعيل حسابك", `مرحبًا ${h(t.full_name || "")}،<br>راجع مدير النظام حسابك وفعّله. تستطيع الآن الدخول إلى التطبيق ببريدك وكلمة مرورك.`, "الدخول إلى التطبيق", appUrl()));
+    if (sent) await markSent(target, "mail_activated");
+    return { sent };
+  }
+  if (body.kind === "password") {
+    if (!self.email || sentAgo(self, "mail_password") < 2 * 60e3) return { sent: false };
+    const sent = await sendMail([self.email], "تم تغيير كلمة مرور حسابك", mailHtml("تم تغيير كلمة المرور", "تم الآن تعيين كلمة مرور جديدة لحسابك في التطبيق.", "", "", "إن لم تكن أنت من غيّرها فتواصل مع مدير النظام فورًا."));
+    if (sent) await markSent(self, "mail_password");
+    return { sent };
+  }
+  throw new Msg("طلب غير صحيح");
+}
+
+async function resetLink(req: Request, body: { user_id?: unknown; send?: unknown }) {
   const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   const { data: u } = await db.auth.getUser(jwt);
   if (!u?.user) throw new Msg("انتهت الجلسة. سجّل الدخول من جديد");
@@ -239,6 +298,12 @@ async function resetLink(req: Request, body: { user_id?: unknown }) {
   const { data, error } = await db.auth.admin.generateLink({ type: "recovery", email });
   const token = data?.properties?.hashed_token;
   if (error || !token) { console.error("reset link", error?.message); throw new Msg("تعذّر إنشاء الرابط. أعد المحاولة"); }
+  if (body.send) {
+    if (!mailReady()) throw new Msg("خدمة البريد غير مفعّلة بعد. أنشئ رابطًا وأرسله عبر واتساب");
+    const sent = await sendMail([email], "رابط تغيير كلمة المرور", mailHtml("تعيين كلمة مرور جديدة", "أرسل لك مدير النظام رابطًا لاختيار كلمة مرور جديدة لحسابك.", "تغيير كلمة المرور", appUrl() + "#rt=" + token, "الرابط يعمل مرة واحدة ولمدة محدودة، وكلمة مرورك الحالية تبقى كما هي حتى تستخدمه."));
+    if (!sent) throw new Msg("تعذّر إرسال الرسالة. أنشئ رابطًا وأرسله عبر واتساب");
+    return { sent: true };
+  }
   return { token };
 }
 
@@ -253,6 +318,7 @@ Deno.serve(async (req) => {
     if (body.action === "done") return send(await done(req, body));
     if (body.action === "seed") return send(await seed(req, body));
     if (body.action === "ping") return send(await ping(req));
+    if (body.action === "mail") return send(await mail(req, body));
     if (body.action === "reset_link") return send(await resetLink(req, body));
     return send({ error: "طلب غير صحيح" });
   } catch (e) {

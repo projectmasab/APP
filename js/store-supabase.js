@@ -143,7 +143,9 @@ export const store = {
     ok(await sb.from('profiles').update(row).eq('id', u.id)); await refreshMe();
   },
   // رابط تغيير كلمة مرور مستخدم (مدير النظام فقط): يُنشأ في دالة الخادم لأنه يحتاج مفتاح الخدمة
-  async resetLink(id) { const r = await drive({ action: 'reset_link', user_id: id }); return location.origin + location.pathname + '#rt=' + r.token; },
+  async resetLink(id, send) { const r = await drive({ action: 'reset_link', user_id: id, send: !!send }); return send ? true : location.origin + location.pathname + '#rt=' + r.token; },
+  // رسائل البريد الإشعارية (pending / activated / password): فشلها لا يوقف أي عملية
+  async mail(kind, id) { try { return await drive({ action: 'mail', kind, user_id: id }); } catch { return null; } },
   async deleteUser(id) { ok(await sb.rpc('delete_user', { p_user: id })); },
   async members(userId) { return (await all(() => sb.from('project_members').select('project_id').eq('user_id', userId).eq('can_update', false))).map(r => r.project_id); },
   async updaters(userId) { return (await all(() => sb.from('project_members').select('project_id').eq('user_id', userId).eq('can_update', true))).map(r => r.project_id); },
