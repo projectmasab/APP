@@ -8,5 +8,5 @@ export const CONFIG = {
   // توثيق المراحل بالصور على Google Drive: اجعلها true بعد إتمام خطوات الربط في «دليل التشغيل»
   DRIVE_UPLOAD: true,
   // اسم دالة الخادم كما نُشرت في Supabase (Edge Functions)
-  DRIVE_FUNCTION: 'rapid-worker',
+  DRIVE_FUNCTION: 'drive',
 };

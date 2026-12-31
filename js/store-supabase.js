@@ -41,9 +41,16 @@ async function refreshMe() {
 const can = p => !!me && me.active && (me.role === 'admin' || permSet.has(p));
 
 // ---------- توثيق المراحل على Google Drive (عبر دالة الخادم drive) ----------
+// الدالة منشورة باسم drive، وقد تكون ما زالت بالاسم القديم rapid-worker: يُجرَّب الاسمان ويُحفظ الذي يعمل
+let fnName = null;
 async function drive(body) {
-  const { data, error } = await sb.functions.invoke(CONFIG.DRIVE_FUNCTION || 'drive', { body });
-  if (error) throw new AppError(/Failed to send|fetch/i.test(error.message || '') ? 'تعذّر الاتصال بالخادم. تحقق من الإنترنت' : 'رفع الصور غير مفعّل بعد على الخادم');
+  let data, error;
+  for (const n of fnName ? [fnName] : [...new Set([CONFIG.DRIVE_FUNCTION || 'drive', 'rapid-worker'])]) {
+    ({ data, error } = await sb.functions.invoke(n, { body }));
+    if (!error) { fnName = n; break; }
+    if (error.context?.status !== 404) break;
+  }
+  if (error) throw new AppError(/Failed to send|fetch/i.test(error.message || '') ? 'تعذّر الاتصال بالخادم. تحقق من الإنترنت' : 'تعذّر تنفيذ العملية على الخادم. أعد المحاولة');
   if (data?.error) throw new AppError(data.error);
   return data;
 }
@@ -133,6 +140,8 @@ export const store = {
     if (can('users.manage')) Object.assign(row, { role: u.role, active: !!u.active });
     ok(await sb.from('profiles').update(row).eq('id', u.id)); await refreshMe();
   },
+  // تغيير كلمة مرور مستخدم (مدير النظام فقط): يُنفَّذ في دالة الخادم لأنه يحتاج مفتاح الخدمة
+  async setUserPassword(id, password) { return drive({ action: 'set_password', user_id: id, password }); },
   async deleteUser(id) { ok(await sb.rpc('delete_user', { p_user: id })); },
   async members(userId) { return (await all(() => sb.from('project_members').select('project_id').eq('user_id', userId).eq('can_update', false))).map(r => r.project_id); },
   async updaters(userId) { return (await all(() => sb.from('project_members').select('project_id').eq('user_id', userId).eq('can_update', true))).map(r => r.project_id); },
