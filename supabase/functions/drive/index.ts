@@ -216,6 +216,8 @@ async function ping(req: Request) {
   const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   const { data: u } = await db.auth.getUser(jwt);
   if (!u?.user) throw new Msg("انتهت الجلسة. سجّل الدخول من جديد");
+  // مفتاح Brevo ينتهي بعد 90 يومًا بلا استخدام: طلب قراءة أسبوعي يبقيه فعّالًا ولو لم تُرسَل أي رسالة
+  if (env("BREVO_API_KEY")) await fetch("https://api.brevo.com/v3/account", { headers: { "api-key": env("BREVO_API_KEY"), accept: "application/json" } }).then((r) => { if (!r.ok) console.error("brevo ping", r.status); return r.body?.cancel(); }).catch((e) => console.error("brevo ping", e));
   tok = { v: "", exp: 0 };
   await token();
   return { ok: true };
