@@ -176,12 +176,14 @@ function taskSheet(t, done) {
   let st = t.st;
   const d = sheet(`<h2>${esc(t.d)}</h2><p class="mut sm">${esc(t.ph)} · ${esc(t.resp)} · المدة ${t.dur} يوم</p>
   <div class="seg" id="st">${Object.entries(STATUS).map(([k, v]) => `<button type="button" data-st="${k}">${v}</button>`).join('')}</div>
-  <label class="f" id="prw">نسبة إنجاز المهمة: <bdi id="prv"></bdi><input type="range" id="pr" min="0" max="95" step="5" value="${t.st === 'doing' ? t.pr : 50}"></label>
+  <label class="f" id="prw">نسبة إنجاز المهمة: <bdi id="prv"></bdi><input type="range" id="pr" min="25" max="100" step="25" value="${t.st === 'doing' ? Math.min(75, Math.max(25, Math.round(t.pr / 25) * 25)) : 50}"></label>
   <label class="f">تاريخ التقرير<input type="date" id="dt" value="${today()}" max="${today()}"></label>
   <label class="f">ملاحظات الموقع<textarea id="nt" placeholder="اختياري">${esc(t.note)}</textarea></label>
   <button class="btn pri wide" id="sv">حفظ التحديث</button>`);
   const draw = () => { $$('#st button', d).forEach(b => b.setAttribute('aria-pressed', b.dataset.st === st)); $('#prw', d).classList.toggle('hide', st !== 'doing'); $('#prv', d).textContent = $('#pr', d).value + '%'; };
-  draw(); $('#st', d).onclick = e => { if (e.target.dataset.st) { st = e.target.dataset.st; draw(); } }; $('#pr', d).oninput = draw;
+  // المحرك أربع خطوات فقط: 25 و50 و75 ثم 100 التي تحوّل المهمة إلى «منتهي»
+  draw(); $('#st', d).onclick = e => { if (e.target.dataset.st) { st = e.target.dataset.st; if (st === 'doing' && $('#pr', d).value === '100') $('#pr', d).value = 75; draw(); } };
+  $('#pr', d).oninput = draw; $('#pr', d).onchange = () => { if ($('#pr', d).value === '100') { st = 'done'; draw(); } };
   $('#sv', d).onclick = e => busy(e.target, async () => { const n = await store.updateTask(t, { st, pr: +$('#pr', d).value, note: $('#nt', d).value.trim(), date: $('#dt', d).value || today() }); S.projects = null; d.close(); toast('تم حفظ التحديث وإضافته إلى التقارير'); done(n); });
 }
 const tRow = (t, ed) => `<button class="tk" data-t="${esc(t.id)}" ${ed ? '' : 'disabled'}><span class="sq">${t.seq}</span><span>${esc(t.d)}</span>${stPill(t.st)}<small>${esc(t.resp)}${t.st === 'doing' ? ` · <bdi>${t.pr}%</bdi>` : ''}${t.note ? ' · ' + esc(t.note) : ''}</small></button>`;
