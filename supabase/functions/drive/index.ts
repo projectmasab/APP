@@ -221,21 +221,25 @@ async function ping(req: Request) {
 }
 
 // تغيير كلمة مرور مستخدم من لوحة التحكم: لمدير النظام فقط، ولا يغيّر كلمة مرور مدير نظام آخر
-async function setPassword(req: Request, body: { user_id?: unknown; password?: unknown }) {
+async function resetLink(req: Request, body: { user_id?: unknown }) {
   const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   const { data: u } = await db.auth.getUser(jwt);
   if (!u?.user) throw new Msg("انتهت الجلسة. سجّل الدخول من جديد");
   const me = one(await db.from("profiles").select("role,active").eq("id", u.user.id).maybeSingle()) as { role: string; active: boolean } | null;
   if (!me?.active || me.role !== "admin") throw new Msg("هذا الإجراء لمدير النظام فقط");
-  const id = body.user_id, pw = body.password;
+  const id = body.user_id;
   if (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) throw new Msg("المستخدم غير صحيح");
-  if (typeof pw !== "string" || pw.length < 8 || pw.length > 72) throw new Msg("كلمة المرور يجب أن تكون من 8 إلى 72 حرفًا");
   const target = one(await db.from("profiles").select("role").eq("id", id).maybeSingle()) as { role: string } | null;
   if (!target) throw new Msg("المستخدم غير موجود");
-  if (target.role === "admin" && id !== u.user.id) throw new Msg("لا يمكن تغيير كلمة مرور مدير نظام آخر");
-  const { error } = await db.auth.admin.updateUserById(id, { password: pw });
-  if (error) { console.error("set password", error.message); throw new Msg(/weak|should/i.test(error.message) ? "كلمة المرور ضعيفة. اختر كلمة أقوى" : "تعذّر تغيير كلمة المرور. أعد المحاولة"); }
-  return { ok: true };
+  if (target.role === "admin" && id !== u.user.id) throw new Msg("لا يمكن إنشاء رابط لمدير نظام آخر");
+  const { data: tu } = await db.auth.admin.getUserById(id);
+  const email = tu?.user?.email;
+  if (!email) throw new Msg("المستخدم غير موجود");
+  // رمز استعادة يعمل مرة واحدة؛ لا تُرسَل رسالة بريد، والرابط يبنيه التطبيق ويرسله مدير النظام بنفسه
+  const { data, error } = await db.auth.admin.generateLink({ type: "recovery", email });
+  const token = data?.properties?.hashed_token;
+  if (error || !token) { console.error("reset link", error?.message); throw new Msg("تعذّر إنشاء الرابط. أعد المحاولة"); }
+  return { token };
 }
 
 Deno.serve(async (req) => {
@@ -249,7 +253,7 @@ Deno.serve(async (req) => {
     if (body.action === "done") return send(await done(req, body));
     if (body.action === "seed") return send(await seed(req, body));
     if (body.action === "ping") return send(await ping(req));
-    if (body.action === "set_password") return send(await setPassword(req, body));
+    if (body.action === "reset_link") return send(await resetLink(req, body));
     return send({ error: "طلب غير صحيح" });
   } catch (e) {
     // أخطاء التطبيق تعود بحالة 200 مع نص عربي يُعرض للمستخدم
