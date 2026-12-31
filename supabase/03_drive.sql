@@ -40,6 +40,9 @@ create policy task_media_select on public.task_media for select to authenticated
 revoke insert, update, delete on public.task_media from anon, authenticated;
 grant select on public.task_media to authenticated;
 grant all on public.drive_folders, public.task_media to service_role;
+-- دالة الخادم تقرأ هذه الجداول بمفتاح الخدمة. المشاريع الجديدة في Supabase لا تمنح هذه الصلاحية تلقائيًا
+grant usage on schema public to service_role;
+grant select on public.profiles, public.projects, public.tasks to service_role;
 
 -- ---------- هل يحق لهذا المستخدم الرفع على هذه العمارة؟ ----------
 -- نفس قاعدة تحديث المهام (can_update_project) لكن لمستخدم محدد، لأن دالة الخادم تعمل بمفتاح الخدمة.
