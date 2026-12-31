@@ -42,7 +42,7 @@ const can = p => !!me && me.active && (me.role === 'admin' || permSet.has(p));
 
 // ---------- توثيق المراحل على Google Drive (عبر دالة الخادم drive) ----------
 async function drive(body) {
-  const { data, error } = await sb.functions.invoke('drive', { body });
+  const { data, error } = await sb.functions.invoke(CONFIG.DRIVE_FUNCTION || 'drive', { body });
   if (error) throw new AppError(/Failed to send|fetch/i.test(error.message || '') ? 'تعذّر الاتصال بالخادم. تحقق من الإنترنت' : 'رفع الصور غير مفعّل بعد على الخادم');
   if (data?.error) throw new AppError(data.error);
   return data;

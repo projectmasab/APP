@@ -6,5 +6,7 @@ export const CONFIG = {
   SUPABASE_ANON_KEY: 'sb_publishable_9jPwoRQSantuOGEkzZcAoA__A_Eq-is',
   APP_NAME: 'إدارة مشاريع مساب',
   // توثيق المراحل بالصور على Google Drive: اجعلها true بعد إتمام خطوات الربط في «دليل التشغيل»
-  DRIVE_UPLOAD: false,
+  DRIVE_UPLOAD: true,
+  // اسم دالة الخادم كما نُشرت في Supabase (Edge Functions)
+  DRIVE_FUNCTION: 'rapid-worker',
 };
