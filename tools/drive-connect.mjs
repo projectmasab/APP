@@ -72,7 +72,7 @@ const tmp = path.join(os.tmpdir(), `masab-drive-${crypto.randomBytes(6).toString
 fs.writeFileSync(tmp, `GOOGLE_CLIENT_ID=${clientId}\nGOOGLE_CLIENT_SECRET=${clientSecret}\nGOOGLE_REFRESH_TOKEN=${refresh}\nDRIVE_ROOT_ID=${ROOT_ID}\n`, { mode: 0o600 });
 console.log('\nجارٍ وضع الأسرار في Supabase…');
 let r;
-try { r = spawnSync(`npx -y supabase secrets set --env-file "${tmp}" --project-ref ${PROJECT_REF}`, { shell: true, stdio: 'inherit' }); }
+try { r = spawnSync(`npx -y supabase secrets set --env-file "${tmp}" --remote=${PROJECT_REF} --yes`, { shell: true, stdio: 'inherit' }); }
 finally { fs.rmSync(tmp, { force: true }); }
 if (r.status !== 0) stop('لم تُحفظ الأسرار في Supabase. شغّل أولًا:  npx supabase login  ثم أعد تشغيل هذا الملف.');
 console.log('\n✓ تم. الأسرار الأربعة محفوظة في Supabase.\nانتظر نصف دقيقة، ثم اضغط «تجهيز مجلدات المشاريع على Google Drive» في التطبيق.\n');
