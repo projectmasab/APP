@@ -45,7 +45,7 @@ svg.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;str
   .mob{display:none!important}
   .tabs .sec{display:block;font-size:11px;font-weight:600;color:var(--mut);padding:8px 12px 2px;opacity:.8}
   .tabs a:hover{background:var(--soft)}.tabs a[aria-current]{background:var(--soft);color:var(--blue);font-weight:600;border-color:var(--frame)}
-  .tabs .brand{display:flex;align-items:center;flex:none;height:var(--bar);margin:0 -10px 6px;padding:0 18px;border-bottom:1px solid var(--frame)}.tabs .brand img{height:54px}
+  .tabs .brand{display:flex;align-items:center;flex:none;height:calc(var(--bar) - 1px);margin:0 -10px 6px;padding:0 18px;border-bottom:1px solid var(--frame)}.tabs .brand img{height:54px}
   .tabs .who{display:block;margin-top:auto;color:var(--mut);font-size:12px;padding:10px 12px;border-top:1px solid var(--frame)}.tabs .who b{display:block;color:var(--ink);font-size:13px}
   .top{background:var(--card);color:var(--blue);border-bottom:1px solid var(--frame);height:var(--bar);min-height:0;padding-block:0}.top.hm .date{font-size:13px;font-weight:500;color:var(--mut);opacity:1}.top.hm .date .lg{display:inline}.top.hm .date .st{display:none}.top.hm{padding-inline:28px;gap:12px}.top .me{color:var(--ink);max-width:none}.top .me.dk{display:flex}.top .me small{color:var(--mut);opacity:1}.top .me svg{background:var(--soft);color:var(--blue)}.top img{display:none}.top .ib{color:var(--ink)}.top .ib:hover{background:var(--soft)}.top h1{font-size:18px}
   main{padding:20px 28px 40px}
@@ -221,3 +221,6 @@ details.idle .chips{flex-wrap:wrap;overflow:visible;padding:6px 0 4px}
 @media(min-width:700px){.ft th:last-child{min-width:150px}}
 #rf{align-items:end}#rf #go{min-height:42px}
 @media(min-width:1000px){#rf.form.cols{grid-template-columns:repeat(3,1fr) auto}}
+.rfix{display:grid;gap:12px}.rfix .ptitle{flex-wrap:wrap;gap:8px}.rfix .ptitle .btn{flex:none}
+@media(min-width:900px){.rfix{position:sticky;top:var(--bar);z-index:4;background:var(--card);margin:-14px -16px 0;padding:14px 16px 12px;border-radius:var(--R) var(--R) 0 0;box-shadow:0 8px 10px -10px #2b1a3a66}}
+@media print{.rfix{display:contents}}
