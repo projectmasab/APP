@@ -28,7 +28,7 @@ async function token(): Promise<string> {
     body: new URLSearchParams({ client_id: env("GOOGLE_CLIENT_ID"), client_secret: env("GOOGLE_CLIENT_SECRET"), refresh_token: env("GOOGLE_REFRESH_TOKEN"), grant_type: "refresh_token" }),
   });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok || !j.access_token) { console.error("google token", r.status, j); throw new Msg("تعذّر الدخول إلى حساب Google Drive. يحتاج الربط إلى تجديد من مدير النظام"); }
+  if (!r.ok || !j.access_token) { console.error("google token", r.status, j); throw new Msg(j.error === "invalid_grant" ? "انتهى ربط حساب Google Drive أو أُلغي. يحتاج إلى تجديد من مدير النظام" : "تعذّر الاتصال بحساب Google Drive مؤقتًا. أعد المحاولة بعد قليل"); }
   tok = { v: j.access_token, exp: Date.now() + (Math.max(300, +j.expires_in || 3600) - 120) * 1000 };
   return tok.v;
 }
@@ -150,6 +150,10 @@ async function start(req: Request, body: { task_id?: unknown; files?: unknown })
     if (size > (type.startsWith("video/") ? MAX_VIDEO : MAX_IMAGE)) throw new Msg(type.startsWith("video/") ? "حجم الفيديو أكبر من 200 ميجابايت" : "حجم الصورة أكبر من 30 ميجابايت");
   }
   const cx = await context(req, body.task_id);
+  // فحص المساحة قبل البدء: رسالة واضحة بدل فشل الرفع في منتصفه
+  const quota = (await gdJson("about?fields=storageQuota")).storageQuota;
+  const need = files.reduce((s, f) => s + +(f.size as number), 0) + 50 * 1024 * 1024;
+  if (quota?.limit && +quota.limit - +(quota.usage || 0) < need) throw new Msg("مساحة Google Drive ممتلئة أو تكاد تمتلئ. أبلغ مدير النظام لزيادة المساحة");
   const folder = await taskFolder(cx.task);
   // اسم الملف: التاريخ والوقت (توقيت الرياض) واسم المستخدم ورقم تسلسلي، فلا يتطابق اسمان
   const stamp = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 19).replace("T", "_").replace(/:/g, "-");
