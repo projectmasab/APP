@@ -75,6 +75,8 @@ export const store = {
   // يجهّز مجلد المهمة على Drive ويعيد جلسة رفع لكل ملف
   async mediaStart(task, files) { return (await drive({ action: 'start', task_id: task.id, files: files.map(f => ({ name: f.name, type: f.type, size: f.size })) })).uploads; },
   mediaPut: putFile,
+  // ينشئ مجلدات المشاريع والعمائر على Drive مسبقًا (مدير النظام)، على دفعات
+  async driveSeed(onp) { for (let off = 0; ;) { const r = await drive({ action: 'seed', offset: off }); off = r.done; onp?.(off); if (!r.more) return off; } },
   async mediaDone(task, ids) { return drive({ action: 'done', task_id: task.id, file_ids: ids }); },
   async init() { return refreshMe(); },
   async demoAccounts() { return []; },

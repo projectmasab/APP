@@ -193,6 +193,22 @@ async function done(req: Request, body: { task_id?: unknown; file_ids?: unknown 
   return { count: recs.length };
 }
 
+// تجهيز مسبق لمجلدات المشاريع والعمائر (لمدير النظام). مجلدات المراحل والمهام تُنشأ عند أول رفع فيها.
+// يعمل على دفعات حتى لا يتجاوز الطلب الواحد مهلة الخادم، وإعادته آمنة: الموجود لا يُنشأ مرة أخرى
+const BATCH = 15;
+async function seed(req: Request, body: { offset?: unknown }) {
+  const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  const { data: u } = await db.auth.getUser(jwt);
+  if (!u?.user) throw new Msg("انتهت الجلسة. سجّل الدخول من جديد");
+  const prof = one(await db.from("profiles").select("role,active").eq("id", u.user.id).maybeSingle()) as { role: string; active: boolean } | null;
+  if (!prof?.active || prof.role !== "admin") throw new Msg("هذا الإجراء لمدير النظام فقط");
+  const off = Math.max(0, Math.floor(+(body.offset as number) || 0)), root = env("DRIVE_ROOT_ID");
+  if (!await alive(root)) throw new Msg("المجلد الرئيسي على Google Drive غير موجود أو لا يمكن الوصول إليه");
+  const ps = one(await db.from("projects").select("id,name,group_name").order("code").range(off, off + BATCH - 1)) as { id: string; name: string; group_name: string }[];
+  for (const p of ps) { const g = await ensure("g:" + clean(p.group_name), clean(p.group_name), root); await ensure("p:" + p.id, clean(p.name), g); }
+  return { done: off + ps.length, more: ps.length === BATCH };
+}
+
 Deno.serve(async (req) => {
   const cors = { "Access-Control-Allow-Origin": req.headers.get("origin") || "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS", Vary: "Origin" };
   const send = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...cors, "Content-Type": "application/json; charset=utf-8" } });
@@ -202,6 +218,7 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     if (body.action === "start") return send(await start(req, body));
     if (body.action === "done") return send(await done(req, body));
+    if (body.action === "seed") return send(await seed(req, body));
     return send({ error: "طلب غير صحيح" });
   } catch (e) {
     // أخطاء التطبيق تعود بحالة 200 مع نص عربي يُعرض للمستخدم
