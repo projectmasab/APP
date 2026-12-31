@@ -209,6 +209,17 @@ async function seed(req: Request, body: { offset?: unknown }) {
   return { done: off + ps.length, more: ps.length === BATCH };
 }
 
+// إبقاء الربط مع Google حيًّا: Google يلغي الربط إذا لم يُستخدم ستة أشهر متصلة.
+// التطبيق يستدعي هذا تلقائيًا مرة كل أسبوع عند فتحه، فيُستخدم الربط حتى لو لم يرفع أحد شيئًا
+async function ping(req: Request) {
+  const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  const { data: u } = await db.auth.getUser(jwt);
+  if (!u?.user) throw new Msg("انتهت الجلسة. سجّل الدخول من جديد");
+  tok = { v: "", exp: 0 };
+  await token();
+  return { ok: true };
+}
+
 Deno.serve(async (req) => {
   const cors = { "Access-Control-Allow-Origin": req.headers.get("origin") || "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS", Vary: "Origin" };
   const send = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...cors, "Content-Type": "application/json; charset=utf-8" } });
@@ -219,6 +230,7 @@ Deno.serve(async (req) => {
     if (body.action === "start") return send(await start(req, body));
     if (body.action === "done") return send(await done(req, body));
     if (body.action === "seed") return send(await seed(req, body));
+    if (body.action === "ping") return send(await ping(req));
     return send({ error: "طلب غير صحيح" });
   } catch (e) {
     // أخطاء التطبيق تعود بحالة 200 مع نص عربي يُعرض للمستخدم

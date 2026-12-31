@@ -46,7 +46,13 @@ const canUpd = pid => can('tasks.update') || (!!S.user?.active && !!S.upd?.has(p
 const canView = id => { const v = VIEWS.find(x => x[0] === id); return !!v && can(v[2]) && can('costs.view'); };
 const canMap = () => canView('map');
 const viewHref = id => id === 'map' ? '#/map' : '#/view/' + id;
-async function session() { const m = await store.me(); S.user = m?.user || null; S.perms = m?.perms || new Set(); S.upd = m?.upd || new Set(); S.projects = null; }
+async function session() { const m = await store.me(); S.user = m?.user || null; S.perms = m?.perms || new Set(); S.upd = m?.upd || new Set(); S.projects = null; driveAlive(); }
+// مرة كل أسبوع عند فتح التطبيق يُستخدم ربط Google Drive في الخلفية، حتى لا يلغيه Google لعدم الاستخدام (ستة أشهر)
+function driveAlive() {
+  if (!CONFIG.DRIVE_UPLOAD || !store.drivePing || !S.user?.active) return;
+  try { if (Date.now() - (+localStorage.getItem('masab-drive-ping') || 0) < 7 * 864e5) return; } catch { return; }
+  store.drivePing().then(() => { try { localStorage.setItem('masab-drive-ping', Date.now()); } catch { } }).catch(() => { });
+}
 async function projects(force) { if (force || !S.projects) S.projects = (await store.projects()).sort((a, b) => (a.g === b.g ? a.b - b.b : a.g.localeCompare(b.g, 'ar'))); return S.projects; }
 const overall = ps => { const withC = ps.filter(p => p.c > 0); if (withC.length) { const c = withC.reduce((s, p) => s + p.c, 0); return withC.reduce((s, p) => s + p.c * p.p, 0) / c; } return ps.length ? ps.reduce((s, p) => s + p.p, 0) / ps.length : 0; };
 const stPill = st => `<span class="pill ${st}">${STATUS[st]}</span>`;
