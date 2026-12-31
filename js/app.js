@@ -172,19 +172,80 @@ async function viewProjects(a, b) {
   $('#gs').onclick = e => { const c = e.target.closest('[data-g]'); if (c) { S.flt.g = c.dataset.g; if (!c.dataset.g) S.flt.stage = null; draw(); } };
 }
 
+// تصغير الصور الكبيرة قبل الرفع ليكون سريعًا من الموقع؛ الفيديو وباقي الصيغ تُرفع كما هي
+async function shrink(f) {
+  if (!/^image\/(jpeg|png|webp)$/.test(f.type) || f.size < 1.5e6) return f;
+  try {
+    const bm = await createImageBitmap(f, { imageOrientation: 'from-image' }), k = Math.min(1, 2560 / Math.max(bm.width, bm.height)), c = document.createElement('canvas');
+    c.width = Math.round(bm.width * k); c.height = Math.round(bm.height * k);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bm, 0, 0, c.width, c.height); bm.close?.();
+    const o = await new Promise(r => c.toBlob(r, 'image/jpeg', .85));
+    return o && o.size < f.size ? new File([o], f.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : f;
+  } catch { return f; }
+}
 function taskSheet(t, done) {
-  let st = t.st;
+  let st = t.st, cam = null, lock = false;
+  // توثيق المرحلة بالصور: يظهر في «قيد العمل» و«منتهي»، وتُرفع الملفات إلى مجلد المهمة على Google Drive عند الحفظ
+  const MD = !!CONFIG.DRIVE_UPLOAD && !!store.mediaStart, md = [], desk = matchMedia('(hover:hover) and (pointer:fine)').matches;
   const d = sheet(`<h2>${esc(t.d)}</h2><p class="mut sm">${esc(t.ph)} · ${esc(t.resp)} · المدة ${t.dur} يوم</p>
   <div class="seg" id="st">${Object.entries(STATUS).map(([k, v]) => `<button type="button" data-st="${k}">${v}</button>`).join('')}</div>
   <label class="f" id="prw">نسبة إنجاز المهمة: <bdi id="prv"></bdi><input type="range" id="pr" min="25" max="100" step="25" value="${t.st === 'doing' ? Math.min(75, Math.max(25, Math.round(t.pr / 25) * 25)) : 50}"></label>
+  ${MD ? `<div class="md" id="mdw"><b>توثيق المرحلة بالصور</b>
+  <div class="row"><button type="button" class="btn sm" data-m="photo">تصوير صورة</button>${desk ? '' : '<button type="button" class="btn sm" data-m="video">تصوير فيديو</button>'}<button type="button" class="btn sm" data-m="pick">من الجهاز</button></div>
+  <input type="file" id="fph" accept="image/*" capture="environment" hidden><input type="file" id="fvd" accept="video/*" capture="environment" hidden><input type="file" id="fpk" accept="image/*,video/*" multiple hidden>
+  <div id="cam" class="hide"><video autoplay playsinline muted></video><div class="row"><button type="button" class="btn pri sm" id="snap">التقاط الصورة</button><button type="button" class="btn sm" id="camx">إغلاق الكاميرا</button></div></div>
+  <div id="mdl"></div></div>` : ''}
   <label class="f">تاريخ التقرير<input type="date" id="dt" value="${today()}" max="${today()}"></label>
   <label class="f">ملاحظات الموقع<textarea id="nt" placeholder="اختياري">${esc(t.note)}</textarea></label>
   <button class="btn pri wide" id="sv">حفظ التحديث</button>`);
-  const draw = () => { $$('#st button', d).forEach(b => b.setAttribute('aria-pressed', b.dataset.st === st)); $('#prw', d).classList.toggle('hide', st !== 'doing'); $('#prv', d).textContent = $('#pr', d).value + '%'; };
+  const camOff = () => { cam?.getTracks().forEach(x => x.stop()); cam = null; $('#cam', d)?.classList.add('hide'); };
+  const draw = () => { $$('#st button', d).forEach(b => b.setAttribute('aria-pressed', b.dataset.st === st)); $('#prw', d).classList.toggle('hide', st !== 'doing'); $('#prv', d).textContent = $('#pr', d).value + '%'; if (MD) { $('#mdw', d).classList.toggle('hide', st === 'todo'); if (st === 'todo') camOff(); } };
   // المحرك أربع خطوات فقط: 25 و50 و75 ثم 100 التي تحوّل المهمة إلى «منتهي»
   draw(); $('#st', d).onclick = e => { if (e.target.dataset.st) { st = e.target.dataset.st; if (st === 'doing' && $('#pr', d).value === '100') $('#pr', d).value = 75; draw(); } };
   $('#pr', d).oninput = draw; $('#pr', d).onchange = () => { if ($('#pr', d).value === '100') { st = 'done'; draw(); } };
-  $('#sv', d).onclick = e => busy(e.target, async () => { const n = await store.updateTask(t, { st, pr: +$('#pr', d).value, note: $('#nt', d).value.trim(), date: $('#dt', d).value || today() }); S.projects = null; d.close(); toast('تم حفظ التحديث وإضافته إلى التقارير'); done(n); });
+  const list = () => { $('#mdl', d).innerHTML = md.map((m, i) => `<div class="mi"><span>${esc(m.f.name)}</span><small>${size(m.f.size)}</small>${m.id ? '<i>تم الرفع</i>' : lock ? `<progress max="100" value="${m.p}"></progress>` : `<button type="button" data-rm="${i}" aria-label="إزالة">×</button>`}</div>`).join(''); };
+  const setP = (m, n) => { m.p = Math.min(100, Math.round(n / m.f.size * 100)); const el = $$('#mdl .mi', d)[md.indexOf(m)]?.querySelector('progress'); if (el) el.value = m.p; };
+  const add = async fl => {
+    for (const f of fl) {
+      if (!/^(image|video)\//.test(f.type)) { toast('يُسمح بالصور والفيديو فقط', true); continue; }
+      if (md.length >= 20) { toast('الحد الأقصى 20 ملفًا في التحديث الواحد', true); break; }
+      const g = await shrink(f), vid = g.type.startsWith('video/');
+      if (g.size > (vid ? 200 : 30) * 1048576) { toast(vid ? 'حجم الفيديو أكبر من 200 ميجابايت' : 'حجم الصورة أكبر من 30 ميجابايت', true); continue; }
+      md.push({ f: g, id: null, p: 0 });
+    }
+    list();
+  };
+  if (MD) {
+    d.addEventListener('close', camOff, { once: true });
+    ['fph', 'fvd', 'fpk'].forEach(i => $('#' + i, d).onchange = e => { const fl = [...e.target.files]; e.target.value = ''; add(fl); });
+    $('#mdw', d).onclick = async e => {
+      const k = e.target.dataset.m; if (lock) return;
+      if (e.target.dataset.rm) { md.splice(+e.target.dataset.rm, 1); list(); }
+      else if (k === 'pick') $('#fpk', d).click();
+      else if (k === 'video') $('#fvd', d).click();
+      else if (k === 'photo') {
+        // الجوال يفتح كاميرته مباشرة؛ الكمبيوتر يشغّل كاميرا الويب داخل النافذة
+        if (!desk || !navigator.mediaDevices?.getUserMedia) return $('#fph', d).click();
+        try { camOff(); cam = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1920 }, height: { ideal: 1080 } } }); $('#cam video', d).srcObject = cam; $('#cam', d).classList.remove('hide'); }
+        catch { toast('تعذّر تشغيل الكاميرا. اسمح بها من المتصفح أو استخدم «من الجهاز»', true); }
+      }
+      else if (e.target.id === 'snap') { const v = $('#cam video', d); if (!v.videoWidth) return; const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0); c.toBlob(o => o && add([new File([o], `camera-${Date.now()}.jpg`, { type: 'image/jpeg' })]), 'image/jpeg', .9); }
+      else if (e.target.id === 'camx') camOff();
+    };
+  }
+  $('#sv', d).onclick = e => busy(e.target, async () => {
+    const send = MD && st !== 'todo' && md.length > 0;
+    if (send) {
+      // الرفع أولًا ثم حفظ التحديث. ما اكتمل رفعه لا يُعاد عند إعادة المحاولة
+      camOff(); lock = true; list(); e.target.textContent = 'جارٍ رفع الملفات…';
+      try {
+        const todo = md.filter(m => !m.id);
+        if (todo.length) { const ups = await store.mediaStart(t, todo.map(m => m.f)); for (let i = 0; i < todo.length; i++) { todo[i].id = await store.mediaPut(ups[i].url, todo[i].f, n => setP(todo[i], n)); list(); } }
+        const reg = md.filter(m => !m.reg); if (reg.length) { await store.mediaDone(t, reg.map(m => m.id)); reg.forEach(m => m.reg = true); }
+      } finally { lock = false; if ($('#mdl', d)) list(); e.target.textContent = 'حفظ التحديث'; }
+    }
+    const n = await store.updateTask(t, { st, pr: +$('#pr', d).value, note: $('#nt', d).value.trim(), date: $('#dt', d).value || today() }); S.projects = null; d.close(); toast(send ? `تم حفظ التحديث ورفع الملفات إلى Google Drive (${md.length})` : 'تم حفظ التحديث وإضافته إلى التقارير'); done(n);
+  });
 }
 const tRow = (t, ed) => `<button class="tk" data-t="${esc(t.id)}" ${ed ? '' : 'disabled'}><span class="sq">${t.seq}</span><span>${esc(t.d)}</span>${stPill(t.st)}<small>${esc(t.resp)}${t.st === 'doing' ? ` · <bdi>${t.pr}%</bdi>` : ''}${t.note ? ' · ' + esc(t.note) : ''}</small></button>`;
 

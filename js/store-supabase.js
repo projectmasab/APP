@@ -40,8 +40,42 @@ async function refreshMe() {
 }
 const can = p => !!me && me.active && (me.role === 'admin' || permSet.has(p));
 
+// ---------- توثيق المراحل على Google Drive (عبر دالة الخادم drive) ----------
+async function drive(body) {
+  const { data, error } = await sb.functions.invoke('drive', { body });
+  if (error) throw new AppError(/Failed to send|fetch/i.test(error.message || '') ? 'تعذّر الاتصال بالخادم. تحقق من الإنترنت' : 'رفع الصور غير مفعّل بعد على الخادم');
+  if (data?.error) throw new AppError(data.error);
+  return data;
+}
+const CHUNK = 8 * 1024 * 1024, wait = ms => new Promise(r => setTimeout(r, ms));   // حجم الجزء مضاعف لـ 256 ك.ب كما يشترط Drive
+const xhrPut = (url, range, blob, onp) => new Promise((res, rej) => { const x = new XMLHttpRequest(); x.open('PUT', url); x.setRequestHeader('Content-Range', range); if (onp) x.upload.onprogress = e => onp(e.loaded); x.onload = () => res(x); x.onerror = x.ontimeout = x.onabort = () => rej(new Error('net')); x.send(blob); });
+const nextByte = x => { const r = x.getResponseHeader('Range'); return r ? +r.split('-')[1] + 1 : null; };
+// يرفع الملف إلى جلسة الرفع على أجزاء، ويكمل من حيث توقف إذا انقطع الاتصال. يعيد رقم الملف في Drive
+async function putFile(url, file, onp) {
+  let from = 0, errs = 0;
+  for (;;) {
+    const to = Math.min(file.size, from + CHUNK); let x;
+    try { x = await xhrPut(url, `bytes ${from}-${to - 1}/${file.size}`, file.slice(from, to), n => onp(from + n)); }
+    catch {
+      if (++errs > 5) throw new AppError('انقطع الاتصال أثناء الرفع. اضغط «حفظ التحديث» لإعادة المحاولة');
+      await wait(1500 * errs);
+      // سؤال Drive عمّا وصله فعلًا قبل المتابعة
+      try { const s = await xhrPut(url, `bytes */${file.size}`, null); if (s.status === 200 || s.status === 201) return JSON.parse(s.responseText).id; if (s.status === 308) from = nextByte(s) ?? from; } catch { }
+      continue;
+    }
+    if (x.status === 200 || x.status === 201) { onp(file.size); return JSON.parse(x.responseText).id; }
+    if (x.status === 308) { from = nextByte(x) ?? to; errs = 0; continue; }
+    if (x.status >= 500 && ++errs <= 5) { await wait(1500 * errs); continue; }
+    throw new AppError('فشل رفع الملف إلى Google Drive. اضغط «حفظ التحديث» لإعادة المحاولة');
+  }
+}
+
 export const store = {
   mode: 'supabase',
+  // يجهّز مجلد المهمة على Drive ويعيد جلسة رفع لكل ملف
+  async mediaStart(task, files) { return (await drive({ action: 'start', task_id: task.id, files: files.map(f => ({ name: f.name, type: f.type, size: f.size })) })).uploads; },
+  mediaPut: putFile,
+  async mediaDone(task, ids) { return drive({ action: 'done', task_id: task.id, file_ids: ids }); },
   async init() { return refreshMe(); },
   async demoAccounts() { return []; },
   async signIn({ email, password }) { ok(await sb.auth.signInWithPassword({ email, password })); return refreshMe(); },
